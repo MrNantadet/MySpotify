@@ -8,12 +8,12 @@
 
 [English](README.md) · [Español](README.es.md) · [Italiano](README.it.md) · **日本語** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
-[![APK をダウンロード](https://img.shields.io/badge/%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-APK%20%C2%B7%2022.6%20MB-ef3b45?style=for-the-badge)](MySpotify-0.4.54-android-arm64.apk)
+[![APK をダウンロード](https://img.shields.io/badge/%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-APK%20%C2%B7%2022.6%20MB-ef3b45?style=for-the-badge)](https://github.com/MrNantadet/MySpotify/raw/refs/heads/main/MySpotify-0.4.54-android-arm64.apk)
 [![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3a6ea5?style=flat-square)](#要件)
 [![arm64](https://img.shields.io/badge/CPU-arm64--v8a-555555?style=flat-square)](#要件)
 [![AGPL-3.0](https://img.shields.io/badge/%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9-AGPL--3.0-c2410c?style=flat-square)](LICENSE)
 
-**[⬇ APK をダウンロード](MySpotify-0.4.54-android-arm64.apk)** · [インストール](#インストール) · [Read in English](README.md) · [ソースコード](#ソースコード)
+**[⬇ APK をダウンロード](https://github.com/MrNantadet/MySpotify/raw/refs/heads/main/MySpotify-0.4.54-android-arm64.apk)** · [インストール](#インストール) · [Read in English](README.md) · [ソースコード](#ソースコード)
 
 </div>
 
@@ -23,7 +23,7 @@
 
 | ファイル | サイズ | バージョン |
 |---|---|---|
-| [`MySpotify-0.4.54-android-arm64.apk`](MySpotify-0.4.54-android-arm64.apk) | 22.6 MB | 0.4.54 |
+| [`MySpotify-0.4.54-android-arm64.apk`](https://github.com/MrNantadet/MySpotify/raw/refs/heads/main/MySpotify-0.4.54-android-arm64.apk) | 22.6 MB | 0.4.54 |
 
 <a id="要件"></a>
 
@@ -40,7 +40,7 @@
 
 ### スマートフォンで（おすすめ）
 
-1. スマートフォンでこのページを開き、**[APK をダウンロード](MySpotify-0.4.54-android-arm64.apk)** をタップするか、USB でファイルを端末にコピーします。
+1. スマートフォンでこのページを開き、**[APK をダウンロード](https://github.com/MrNantadet/MySpotify/raw/refs/heads/main/MySpotify-0.4.54-android-arm64.apk)** をタップするか、USB でファイルを端末にコピーします。
 2. ダウンロードしたファイルを開きます。通知か **ファイル** アプリでタップしてください。
 3. Android が求めたら、インストール元のブラウザーやファイル管理アプリに **提供元不明のアプリをインストール** を許可し、**インストール** をタップします。
 4. 署名の不一致でインストールが拒否された場合（同じパッケージの別ビルド、たとえば公式 MySpotify が入っている場合）、先にそちらをアンインストールしてください。その設定は失われます。

@@ -8,12 +8,12 @@
 
 [English](README.md) · [Español](README.es.md) · **Italiano** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
-[![Scarica l'APK](https://img.shields.io/badge/Scarica-APK%20%C2%B7%2022%2C6%20MB-ef3b45?style=for-the-badge)](MySpotify-0.4.54-android-arm64.apk)
+[![Scarica l'APK](https://img.shields.io/badge/Scarica-APK%20%C2%B7%2022%2C6%20MB-ef3b45?style=for-the-badge)](https://github.com/MrNantadet/MySpotify/raw/refs/heads/main/MySpotify-0.4.54-android-arm64.apk)
 [![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3a6ea5?style=flat-square)](#requisiti)
 [![arm64](https://img.shields.io/badge/CPU-arm64--v8a-555555?style=flat-square)](#requisiti)
 [![AGPL-3.0](https://img.shields.io/badge/Licenza-AGPL--3.0-c2410c?style=flat-square)](LICENSE)
 
-**[⬇ Scarica l'APK](MySpotify-0.4.54-android-arm64.apk)** · [Installazione](#installazione) · [Read in English](README.md) · [Codice sorgente](#codice-sorgente)
+**[⬇ Scarica l'APK](https://github.com/MrNantadet/MySpotify/raw/refs/heads/main/MySpotify-0.4.54-android-arm64.apk)** · [Installazione](#installazione) · [Read in English](README.md) · [Codice sorgente](#codice-sorgente)
 
 </div>
 
@@ -23,7 +23,7 @@ Questo repository pubblica **MySpotify come APK per Android**. È lo stesso lett
 
 | File | Dimensione | Versione |
 |---|---|---|
-| [`MySpotify-0.4.54-android-arm64.apk`](MySpotify-0.4.54-android-arm64.apk) | 22,6 MB | 0.4.54 |
+| [`MySpotify-0.4.54-android-arm64.apk`](https://github.com/MrNantadet/MySpotify/raw/refs/heads/main/MySpotify-0.4.54-android-arm64.apk) | 22,6 MB | 0.4.54 |
 
 <a id="requisiti"></a>
 
@@ -40,7 +40,7 @@ Questo repository pubblica **MySpotify come APK per Android**. È lo stesso lett
 
 ### Sul telefono (consigliato)
 
-1. Apri questa pagina sul telefono e tocca **[Scarica l'APK](MySpotify-0.4.54-android-arm64.apk)**, oppure copia il file sul telefono via USB.
+1. Apri questa pagina sul telefono e tocca **[Scarica l'APK](https://github.com/MrNantadet/MySpotify/raw/refs/heads/main/MySpotify-0.4.54-android-arm64.apk)**, oppure copia il file sul telefono via USB.
 2. Apri il file scaricato: toccalo nella notifica o nell'app **File**.
 3. Se Android lo chiede, consenti **Installa app sconosciute** per il browser o il file manager da cui stai installando, poi tocca **Installa**.
 4. Se l'installazione viene rifiutata per un conflitto di firma (c'è un'altra versione con lo stesso pacchetto installata, come la MySpotify ufficiale), disinstalla prima quella; perderai le sue impostazioni.

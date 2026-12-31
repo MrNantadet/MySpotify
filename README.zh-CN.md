@@ -8,12 +8,12 @@
 
 [English](README.md) · [Español](README.es.md) · [Italiano](README.it.md) · [日本語](README.ja.md) · **简体中文** · [繁體中文](README.zh-TW.md)
 
-[![下载 APK](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-APK%20%C2%B7%2022.6%20MB-ef3b45?style=for-the-badge)](MySpotify-0.4.54-android-arm64.apk)
+[![下载 APK](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-APK%20%C2%B7%2022.6%20MB-ef3b45?style=for-the-badge)](https://github.com/MrNantadet/MySpotify/raw/refs/heads/main/MySpotify-0.4.54-android-arm64.apk)
 [![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3a6ea5?style=flat-square)](#要求)
 [![arm64](https://img.shields.io/badge/CPU-arm64--v8a-555555?style=flat-square)](#要求)
 [![AGPL-3.0](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-AGPL--3.0-c2410c?style=flat-square)](LICENSE)
 
-**[⬇ 下载 APK](MySpotify-0.4.54-android-arm64.apk)** · [安装](#安装) · [Read in English](README.md) · [源代码](#源代码)
+**[⬇ 下载 APK](https://github.com/MrNantadet/MySpotify/raw/refs/heads/main/MySpotify-0.4.54-android-arm64.apk)** · [安装](#安装) · [Read in English](README.md) · [源代码](#源代码)
 
 </div>
 
@@ -23,7 +23,7 @@
 
 | 文件 | 大小 | 版本 |
 |---|---|---|
-| [`MySpotify-0.4.54-android-arm64.apk`](MySpotify-0.4.54-android-arm64.apk) | 22.6 MB | 0.4.54 |
+| [`MySpotify-0.4.54-android-arm64.apk`](https://github.com/MrNantadet/MySpotify/raw/refs/heads/main/MySpotify-0.4.54-android-arm64.apk) | 22.6 MB | 0.4.54 |
 
 <a id="要求"></a>
 
@@ -40,7 +40,7 @@
 
 ### 在手机上（推荐）
 
-1. 在手机上打开此页面并点击 **[下载 APK](MySpotify-0.4.54-android-arm64.apk)**，或者通过 USB 把文件复制到手机。
+1. 在手机上打开此页面并点击 **[下载 APK](https://github.com/MrNantadet/MySpotify/raw/refs/heads/main/MySpotify-0.4.54-android-arm64.apk)**，或者通过 USB 把文件复制到手机。
 2. 打开下载的文件：在通知里或 **文件** 应用中点击它。
 3. 如果 Android 提示，请为你正在用来安装的浏览器或文件管理器允许 **安装未知应用**，然后点击 **安装**。
 4. 如果因为签名冲突而拒绝安装（已安装同包名的其他版本，例如官方 MySpotify），请先卸载那个版本；它的设置会丢失。
