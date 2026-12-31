@@ -42,7 +42,8 @@ const (
 // deskHere says the desktop lyrics can be had here. MyGo shapes a window's
 // input region on Linux too (X11 SHAPE / Wayland input region), so a locked
 // lyric window can let clicks through as it does on macOS and Windows.
-var deskHere = true
+// Phones have no floating desktop windows, so there it is not offered.
+var deskHere = runtime.GOOS != "android" && runtime.GOOS != "ios"
 
 func newDesk(a *app) *desk {
 	d := &desk{a: a}

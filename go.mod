@@ -13,6 +13,10 @@ require (
 	golang.org/x/text v0.43.0
 )
 
+// Local fork of mygo: the Android manifest allows cleartext to 127.0.0.1,
+// where the player's local web view loads its page.
+replace github.com/egoist/mygo => ./third_party/mygo
+
 require (
 	github.com/ProtonMail/go-crypto v1.4.1 // indirect
 	github.com/cloudflare/circl v1.6.2 // indirect

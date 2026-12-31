@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"vinyl/internal/player"
+	"vinyl/internal/player/androidaudio"
 	"vinyl/internal/qtweb"
 	"vinyl/internal/spotify"
 )
@@ -38,6 +39,7 @@ const (
 	pageSettings
 	pageListen
 	pageStats
+	pageLocal
 )
 
 type route struct {
@@ -89,6 +91,14 @@ type app struct {
 	liked                               map[string]bool      // the songs the listener likes
 	liking                              map[string]*liking   // the songs liked or unliked here, by ID
 	toast                               string               // a message to show once
+	drmNotified                         bool                 // the phone's DRM hint showed for this failure
+	// The phone's own music (Android): the folder picked, its tracks as the
+	// player queues them, and where each one's audio is.
+	localFolder  string
+	localTracks  []spotify.Track
+	localByID    map[string]spotify.Media
+	localLoading bool
+	localErr     string
 	naming                              nameDialog           // the name of a playlist asked for
 	deleting                            deleteDialog         // whether to delete a playlist, asked
 	radioStarting                       string               // the radio asked for its first songs, or ""
@@ -386,7 +396,11 @@ func Run() error {
 		lyricAt:    -1,
 		cacheUsed:  -1,
 		queueAt:    -1,
+		localByID:  map[string]spotify.Media{},
 	}
+	// Tracks of the phone's own music (Android) play where they are: the
+	// player asks the app where each one's file is.
+	player.LocalMedia = a.localMedia
 	// Cast discovery starts when the device picker first opens (it asks
 	// macOS for the local network, which shouldn't be asked at launch).
 	defer a.closeCastResources()
@@ -425,7 +439,7 @@ func Run() error {
 	mygo.App.WhenReady(func() {
 		a.settings = loadSettings()
 		if os.Getenv("MYGO_LOCALE") == "" {
-			mygo.App.SetLocale(a.settings.Language)
+			mygo.App.SetLocale(effectiveLanguage(a.settings.Language))
 		}
 		a.settings.applyAppearance()
 		// Before anything asks Spotify, or a web page loads.
@@ -517,6 +531,11 @@ func Run() error {
 		a.setMenu()
 		mygo.App.OnLocaleChanged(func(string) { a.languageChanged() })
 		a.boot()
+		if androidaudio.Available() {
+			// The phone's own music, read again in the background: a queue
+			// of it picked up from the last run finds its files.
+			a.loadLocal()
+		}
 		if shotHook == nil {
 			a.watchUpdates()
 		}

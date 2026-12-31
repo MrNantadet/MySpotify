@@ -127,7 +127,8 @@ func (a *app) statsPage(c *ui.Context) {
 	}
 	if s.plays == 0 {
 		top, bottom := a.insets(c)
-		ui.Column(c).Grow(1).Padding(top+pageGap, pagePad, bottom, pagePad).Children(func() {
+		pad := a.pagePadAt(c)
+		ui.Column(c).Grow(1).Padding(top+pageGap, pad, bottom, pad).Children(func() {
 			header(c)
 			if a.statsOf != nil {
 				a.centered(c, fmt.Sprintf(l10n.T("听歌统计说明"), appName), nil)

@@ -86,7 +86,8 @@ func (a *app) loadUser(id string) {
 // content.
 func (a *app) scrollPage(c *ui.Context, key string, content func()) {
 	top, bottom := a.insets(c)
-	ui.Scroll(c.Key(key)).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
+	pad := a.pagePadAt(c)
+	ui.Scroll(c.Key(key)).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pad, bottom+48, pad).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
 		a.startMark(c)
 		defer a.endMark(c)
 		content()

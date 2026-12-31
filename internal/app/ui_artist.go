@@ -147,8 +147,14 @@ func (a *app) artistHeader(c *ui.Context, pg *spotify.ArtistPage) {
 			}
 		})
 	}
+	w, _ := c.Size()
+	phone := onPhone(w)
 	if pg.Banner != "" {
-		ui.Box(c).Height(300).Radius(16).Margin(0, 0, 22, 0).Shadow(0, 18, 40, -14, p.cardShade).Children(func() {
+		bannerH, bannerTitle := float32(300), float32(44)
+		if phone {
+			bannerH, bannerTitle = 200, 28
+		}
+		ui.Box(c).Height(bannerH).Radius(16).Margin(0, 0, 22, 0).Shadow(0, 18, 40, -14, p.cardShade).Children(func() {
 			a.coverFill(c, pg.Banner, 1600, 16)
 			ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(16).
 				LinearGradient(ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
@@ -157,25 +163,40 @@ func (a *app) artistHeader(c *ui.Context, pg *spotify.ArtistPage) {
 				}})
 			ui.Column(c).Absolute().Left(28).Right(28).Bottom(24).Gap(6).TextColor(white).Children(func() {
 				kind(white.Alpha(0.85))
-				ui.Text(c, pg.Name).FontSize(44).FontWeight(800).LetterSpacing(-0.8).SingleLine()
+				ui.Text(c, pg.Name).FontSize(bannerTitle).FontWeight(800).LetterSpacing(-0.8).SingleLine()
 				if len(stats) > 0 {
 					ui.Text(c, strings.Join(stats, " · ")).FontSize(13).TextColor(white.Alpha(0.8))
 				}
 			})
 		})
 	} else {
-		ui.Row(c).Gap(28).AlignItems(ui.Center).Padding(0, 0, 22, 0).Children(func() {
-			a.avatar(c, pg.Avatar, 200, p.hover)
+		avatarSize, nameSize := float32(200), float32(40)
+		if phone {
+			avatarSize, nameSize = 112, 26
+		}
+		names := func() {
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
 				kind(p.accent)
-				ui.Text(c, pg.Name).FontSize(40).FontWeight(800).LetterSpacing(-0.8).MaxLines(2).LineHeight(1.15)
+				ui.Text(c, pg.Name).FontSize(nameSize).FontWeight(800).LetterSpacing(-0.8).MaxLines(2).LineHeight(1.15)
 				if len(stats) > 0 {
 					ui.Text(c, strings.Join(stats, " · ")).FontSize(13).TextColor(p.muted)
 				}
 			})
-		})
+		}
+		if phone {
+			// On a phone the picture goes over the name so both fit.
+			ui.Column(c).AlignItems(ui.Start).Gap(14).Padding(0, 0, 18, 0).Children(func() {
+				a.avatar(c, pg.Avatar, avatarSize, p.hover)
+				names()
+			})
+		} else {
+			ui.Row(c).Gap(28).AlignItems(ui.Center).Padding(0, 0, 22, 0).Children(func() {
+				a.avatar(c, pg.Avatar, avatarSize, p.hover)
+				names()
+			})
+		}
 	}
-	ui.Row(c).Gap(10).Children(func() {
+	ui.Row(c).Wrap().Gap(10).Children(func() {
 		if len(pg.TopTracks) > 0 {
 			ours, playing := a.sourcePlayback(artistURI(pg.ID))
 			if playPillButton(c.Key("play"), playing, p.accent, p.onAccent).Clicked() {

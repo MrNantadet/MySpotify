@@ -45,7 +45,8 @@ func (a *app) homePage(c *ui.Context) {
 		return
 	}
 	top, bottom := a.insets(c)
-	page := ui.Scroll(c.Key("home")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0)
+	pad := a.pagePadAt(c)
+	page := ui.Scroll(c.Key("home")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pad, bottom+48, pad).ScrollbarInsets(top, 0, bottom, 0)
 	a.homeWash(c, page, top)
 	page.Children(func() {
 		a.startMark(c)
@@ -205,17 +206,26 @@ func (a *app) shortcutGrid(c *ui.Context) {
 // shortcutColumns is how many columns the grid has: four where they fit.
 func (a *app) shortcutColumns(c *ui.Context) int {
 	w, _ := c.Size()
-	if w-sideWidth(w)-2*pagePad >= 4*190 {
+	if w-sideWidth(w)-2*a.pagePadAt(c) >= 4*190 {
 		return 4
 	}
 	return 2
 }
 
 // shortcutTile is a cover and a name, in a row of the grid: it returns the
-// cover's color, once loaded, and whether the pointer is on it.
+// cover's color, once loaded, and whether the pointer is on it. On a phone
+// the tile's cover, gap and play slot are smaller so the name has room.
 func (a *app) shortcutTile(c *ui.Context, it *spotify.HomeItem) (ui.Color, bool) {
 	name := itemName(it)
-	b := ui.ButtonBase(c).Height(56).Radius(6).Gap(12).Padding(0, 10, 0, 0).AlignItems(ui.Center).FocusRing(false).Label(name)
+	w, _ := c.Size()
+	phone := onPhone(w)
+	coverSize, gap, slotSize, padRight := float32(56), float32(12), float32(32), float32(10)
+	fontSize := float32(14)
+	if phone {
+		coverSize, gap, slotSize, padRight = 44, 8, 24, 4
+		fontSize = 12.5
+	}
+	b := ui.ButtonBase(c).Height(coverSize).Radius(12).Gap(gap).Padding(0, padRight, 0, 0).AlignItems(ui.Center).FocusRing(false).Label(name)
 	hovered := b.Hovered()
 	bg := a.pal.text.Alpha(0.06)
 	if hovered {
@@ -225,11 +235,11 @@ func (a *app) shortcutTile(c *ui.Context, it *spotify.HomeItem) (ui.Color, bool)
 	var tint ui.Color
 	ours, playing := a.itemPlayback(it)
 	b.Children(func() {
-		ui.Box(c).Size(56, 56).Shrink(0).Radius(6).Shadow(0, 4, 12, -4, a.pal.cardShade).Children(func() {
+		ui.Box(c).Size(coverSize, coverSize).Shrink(0).Radius(10).Shadow(0, 4, 12, -4, a.pal.cardShade).Children(func() {
 			tint = a.itemArt(c, it, 120, 6)
 		})
-		ui.Text(c, name).FontSize(14).FontWeight(700).MaxLines(2).LineHeight(1.3).Grow(1).Shrink(1).MinWidth(0)
-		slot := ui.Box(c.Key("status")).Size(32, 32).Shrink(0).Center()
+		ui.Text(c, name).FontSize(fontSize).FontWeight(700).MaxLines(2).LineHeight(1.3).Grow(1).Shrink(1).MinWidth(0)
+		slot := ui.Box(c.Key("status")).Size(slotSize, slotSize).Shrink(0).Center()
 		showBars := playing && !hovered
 		barsAlpha := slot.AnimateTo("bars", b2f(showBars), ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseInOut, NonMotion: true})
 		slot.Children(func() {
@@ -249,7 +259,7 @@ func (a *app) shortcutTile(c *ui.Context, it *spotify.HomeItem) (ui.Color, bool)
 func (a *app) shelf(c *ui.Context, s *spotify.HomeSection) {
 	cols := a.columns(c, homeCardMin)
 	width, _ := c.Size()
-	cardWidth := max(float32(homeCardMin), (width-sideWidth(width)-2*pagePad+24)/float32(cols))
+	cardWidth := max(float32(homeCardMin), (width-sideWidth(width)-2*a.pagePadAt(c)+24)/float32(cols))
 	key := a.homeFacet + ":" + sectionKey(s)
 	if a.homeShelves == nil {
 		a.homeShelves = map[string]*ui.ScrollState{}
@@ -364,7 +374,8 @@ func (a *app) sectionPage(c *ui.Context) {
 		}
 	}
 	top, bottom := a.insets(c)
-	ui.Scroll(c.Key("section")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
+	pad := a.pagePadAt(c)
+	ui.Scroll(c.Key("section")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pad, bottom+48, pad).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
 		a.startMark(c)
 		defer a.endMark(c)
 		a.heading(c, l10n.T(s.Title), "")
@@ -384,7 +395,7 @@ func (a *app) homeCard(c *ui.Context, it *spotify.HomeItem) {
 	name := itemName(it)
 	// Justify(Start) resets ButtonBase's centering, which in a grid pushes
 	// the cover down beside a taller card.
-	card := ui.ButtonBase(c).Column().Gap(4).Padding(12).Radius(8).AlignItems(ui.Stretch).Justify(ui.Start).FocusRing(false).Label(name)
+	card := ui.ButtonBase(c).Column().Gap(4).Padding(12).Radius(14).AlignItems(ui.Stretch).Justify(ui.Start).FocusRing(false).Label(name)
 	hovered := card.Hovered()
 	ours, playing := a.itemPlayback(it)
 	bg := p.text.Alpha(0)
@@ -393,7 +404,7 @@ func (a *app) homeCard(c *ui.Context, it *spotify.HomeItem) {
 	}
 	card.Background(card.AnimateColor("bg", bg, ui.Animation{Duration: 160 * time.Millisecond}))
 	card.Children(func() {
-		radius := float32(6)
+		radius := float32(12)
 		if it.Artist != nil {
 			radius = 999
 		}
@@ -602,7 +613,7 @@ func (a *app) playArtist(uri string) {
 func (a *app) homeSkeleton(c *ui.Context, s shimmer) {
 	ui.Grid(c.Key("grid")).Columns(a.shortcutColumns(c)).Gap(8).Margin(0, 0, 8, 0).Children(func() {
 		for i := range shortcutsMax {
-			ui.Row(c.Key(i)).Height(56).Radius(6).Gap(12).AlignItems(ui.Center).Background(a.pal.text.Alpha(0.04)).Children(func() {
+			ui.Row(c.Key(i)).Height(56).Radius(12).Gap(12).AlignItems(ui.Center).Background(a.pal.text.Alpha(0.04)).Children(func() {
 				s.bone(c, 6).Size(56, 56)
 				s.text(c, 14, 1.3).WidthPercent(boneWidth(i) / 2)
 			})

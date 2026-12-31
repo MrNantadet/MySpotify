@@ -1,11 +1,29 @@
 <!doctype html>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vinyl</title>
 <style>
 /* A music video's page shows its picture, filling the web view. */
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 video { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* The page as a phone browser's tab (Android): what plays, and the tap a
+   tab needs once before it may start sound. */
+#browser-ui { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; background: radial-gradient(circle at 50% 20%, #2a1a1d, #0b0b0d 70%); color: #f5f5f7; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; }
+#browser-ui[hidden], #browser-ui [hidden] { display: none; }
+#browser-ui .card { max-width: 420px; }
+#browser-ui .brand { font-size: 14px; letter-spacing: .12em; text-transform: uppercase; opacity: .55; margin-bottom: 14px; }
+#browser-ui #now { font-size: 24px; font-weight: 700; line-height: 1.25; }
+#browser-ui .hint { font-size: 14px; line-height: 1.5; opacity: .65; margin-top: 14px; }
+#browser-ui button { margin-top: 26px; padding: 16px 34px; border: none; border-radius: 999px; background: #ff3b5c; color: #fff; font: inherit; font-size: 17px; font-weight: 700; }
 </style>
+<div id="browser-ui" hidden>
+  <div class="card">
+    <div class="brand">MySpotify</div>
+    <div id="now">Cargando…</div>
+    <div class="hint">La música suena en esta pestaña mientras usas la app. Vuelve a MySpotify para controlarla.</div>
+    <button id="tap" hidden>Tocar para reproducir</button>
+  </div>
+</div>
 <script src="/hls.js"></script>
 <script>
 // Plays what Vinyl asks, one track at a time, each in an audio element of
@@ -19,6 +37,14 @@ let fadeSecs = 0, leaving = null;
 const ks = typeof location === 'undefined' ? null : /[?&]ks=([^&]*)/.exec(location.search);
 const keySystem = ks ? decodeURIComponent(ks[1]) : 'com.widevine.alpha';
 const videoPage = typeof location !== 'undefined' && /[?&]video=1(&|$)/.test(location.search);
+const controlKey = typeof location === 'undefined' ? null : /^#control=([a-f0-9]{64})$/.exec(location.hash);
+// browserMode: the page is a tab of the phone's browser (Android), which
+// has the key system the app's web view lacks. It shows what plays, and
+// asks for the one tap a tab needs before it may start sound.
+const browserMode = !!controlKey;
+const browserUI = document.getElementById('browser-ui');
+const nowEl = document.getElementById('now');
+const tapBtn = document.getElementById('tap');
 const send = (gen, type, t, msg, seq) => fetch('/event', {
   method: 'POST',
   body: JSON.stringify({ gen, type, t: t || 0, msg: msg || '', seq: seq || 0 }),
@@ -468,8 +494,10 @@ window.vinyl = {
       // WebKit pauses the element itself for the system: the media keys,
       // Control Center, or an app such as Mami pausing what plays while one
       // talks. Vinyl hears it as the system's; a pause it asked for, or the
-      // one at the end, is its own.
-      if (n === 'pause' && cur === t && t.want && a.paused && !a.ended) {
+      // one at the end, is its own. A pause before the element has ever
+      // played (hls.js settling a source it attaches) is not the system
+      // stopping a song that was playing.
+      if (n === 'pause' && cur === t && t.want && t.heard && a.paused && !a.ended) {
         finishOverlap();
         t.want = false;
         t.still = 0;
@@ -516,7 +544,13 @@ window.vinyl = {
     if (asked) cur.asked = asked;
     wake(cur);
     const p = a.play();
-    if (p) p.catch((e) => { if (e.name !== 'AbortError') send(gen, 'error', a.currentTime, 'play ' + e.name + ': ' + e.message); });
+    if (p) p.catch((e) => {
+      if (e.name === 'AbortError') return;
+      // A tab may not start sound until the listener taps it once: ask for
+      // the tap rather than reporting a track that failed.
+      if (e.name === 'NotAllowedError' && browserMode) { tapBtn.hidden = false; return; }
+      send(gen, 'error', a.currentTime, 'play ' + e.name + ': ' + e.message);
+    });
   },
   pause(gen, asked) {
     if (!cur || cur.gen !== gen) return;
@@ -556,6 +590,7 @@ window.vinyl = {
   // meta names what plays to the system, which WebKit shows it the page
   // as: titled Vinyl, naming no song, without it.
   meta(m) {
+    if (browserMode) nowEl.textContent = m.artist ? m.title + ' — ' + m.artist : m.title;
     if (typeof MediaMetadata === 'undefined') return;
     navigator.mediaSession.metadata = new MediaMetadata({
       title: m.title, artist: m.artist, album: m.album,
@@ -580,20 +615,29 @@ window.vinyl = {
   },
 };
 send(0, 'ready');
-const controlKey = typeof location === 'undefined' ? null : /^#control=([a-f0-9]{64})$/.exec(location.hash);
-if (controlKey) {
+if (browserMode) {
   history.replaceState(null, '', location.pathname + location.search);
+  browserUI.hidden = false;
+  tapBtn.addEventListener('click', () => {
+    tapBtn.hidden = true;
+    if (cur) vinyl.play(cur.gen, cur.asked || 1);
+  });
   (async () => {
     for (;;) {
       try {
         const response = await fetch('/commands', { headers: { 'X-Vinyl-Key': controlKey[1] } });
-        if (!response.ok) return;
+        if (!response.ok) break;
         const command = await response.json();
         if (command) Function(command)();
       } catch {
-        return;
+        break;
       }
     }
+    // The app closed its player or went away: stop the sound left in this tab.
+    if (cur) vinyl.unload(cur.gen);
+    if (leaving) finishOverlap();
+    nowEl.textContent = 'MySpotify se cerró';
+    tapBtn.hidden = true;
   })();
 }
 </script>

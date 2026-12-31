@@ -160,6 +160,10 @@ type Player struct {
 	nativeShown bool
 	idleNative  bool
 	pageNamed   *Web // the page last given the current track's metadata
+	// namedPage is the phone's browser tab or own player last told what
+	// plays, and namedTrack the track it was told, for the media notification.
+	namedPage  *Web
+	namedTrack string
 
 	// pending holds a seek asked for while the track loads.
 	pending time.Duration
@@ -207,6 +211,17 @@ func (p *Player) sync() {
 			p.announce(p.track, p.cover)
 		}
 		return // WebKit follows the page itself.
+	}
+	// On a phone the song plays in a browser tab or in the phone's own
+	// player: tell it the song once the track is set to play, for the media
+	// notification and the lock screen.
+	if o, ok := p.out.(*webOut); ok && o.w != nil {
+		if o.w.namesPage() && (o.w != p.namedPage || p.track.ID != p.namedTrack) {
+			o.w.nowPlaying(p.track, p.cover)
+			p.namedPage, p.namedTrack = o.w, p.track.ID
+		}
+		// The phone's own player shows the playback mode on its notification.
+		o.w.syncModes(p.shuffle, p.repeat)
 	}
 	if !p.needsNativeNowPlaying() {
 		p.hideNativeNowPlaying()
@@ -275,6 +290,8 @@ func (p *Player) system(cmd string, at time.Duration) {
 		p.Prev()
 	case "seek":
 		p.Seek(at)
+	case "mode":
+		p.CycleMode()
 	}
 }
 
@@ -288,6 +305,12 @@ func (p *Player) announce(t *spotify.Track, artwork []byte) {
 		p.hideNativeNowPlaying()
 		p.pageNamed = o.w
 		return
+	}
+	// On a phone the song plays in a browser tab or in the phone's own
+	// player: tell it the song and its cover as they come, for the media
+	// notification and the lock screen.
+	if o, ok := p.out.(*webOut); ok && o.w != nil && o.w.namesPage() {
+		o.w.nowPlaying(t, artwork)
 	}
 	p.pageNamed = nil
 	if !p.needsNativeNowPlaying() {
@@ -336,7 +359,7 @@ func (p *Player) ended() {
 				return
 			}
 			if strings.HasPrefix(msg, "keySystemError keySystemNoAccess") || strings.HasPrefix(msg, "keySystemError keySystemNoEME") {
-				p.err = "当前播放器不支持所需 DRM（Widevine / EME），无法播放加密媒体"
+				p.err = ErrDRM
 				p.playing = false
 				p.sync()
 				return
@@ -916,7 +939,14 @@ func (p *Player) ToggleShuffle() {
 	if p.control("shuffle", !p.shuffle) {
 		return
 	}
-	p.shuffle = !p.shuffle
+	p.setShuffle(!p.shuffle)
+	p.sync()
+}
+
+// setShuffle turns shuffling on or off here: the song playing stays first
+// in the order, and the queue's own order comes back when it is off.
+func (p *Player) setShuffle(on bool) {
+	p.shuffle = on
 	if len(p.order) == 0 {
 		return
 	}
@@ -938,6 +968,85 @@ func (p *Player) CycleRepeat() {
 		return
 	}
 	p.repeat = mode
+	p.sync()
+}
+
+// Mode is how the queue plays: in order (ModeLinear), shuffled
+// (ModeShuffle), or repeating the queue (ModeRepeatAll) or the one song
+// (ModeRepeatOne).
+type Mode int
+
+const (
+	ModeLinear Mode = iota
+	ModeShuffle
+	ModeRepeatAll
+	ModeRepeatOne
+)
+
+// Mode returns how the queue plays now.
+func (p *Player) Mode() Mode {
+	if p.shuffle {
+		return ModeShuffle
+	}
+	switch p.repeat {
+	case RepeatAll:
+		return ModeRepeatAll
+	case RepeatOne:
+		return ModeRepeatOne
+	}
+	return ModeLinear
+}
+
+// SetMode has the queue play in mode m from now: the song playing plays on,
+// and what follows takes m's order. In order again, the queue plays as it
+// was given, the song playing back at its own place; shuffled, it is first
+// and the rest are mixed.
+func (p *Player) SetMode(m Mode) {
+	wantShuffle := m == ModeShuffle
+	wantRepeat := RepeatOff
+	switch m {
+	case ModeRepeatAll:
+		wantRepeat = RepeatAll
+	case ModeRepeatOne:
+		wantRepeat = RepeatOne
+	}
+	changed := false
+	if p.shuffle != wantShuffle {
+		if p.control("shuffle", wantShuffle) {
+			return // the Connect device playing took it: it says how the queue plays
+		}
+		p.setShuffle(wantShuffle)
+		changed = true
+	}
+	if p.repeat != wantRepeat {
+		if p.control("repeat", wantRepeat) {
+			return
+		}
+		p.repeat = wantRepeat
+		changed = true
+	}
+	if changed {
+		p.sync()
+	}
+}
+
+// CycleMode moves to the next playback mode: in order, shuffled, repeating
+// the queue, repeating the one song, and back to in order.
+func (p *Player) CycleMode() {
+	p.SetMode((p.Mode() + 1) % 4)
+}
+
+// CycleRepeatMode is what the repeat button does: from any mode to repeating
+// the queue, then the one song, then in order again.
+func (p *Player) CycleRepeatMode() {
+	switch p.Mode() {
+	case ModeRepeatAll:
+		p.SetMode(ModeRepeatOne)
+	case ModeRepeatOne:
+		p.SetMode(ModeLinear)
+	default:
+		p.SetMode(ModeRepeatAll)
+	}
 }
 
 // Current returns the track playing or loading, or nil.
@@ -954,6 +1063,10 @@ func (p *Player) Loading() bool { return p.loading || p.awaiting }
 
 // Ready reports whether the current track has loaded, to play.
 func (p *Player) Ready() bool { return p.out != nil }
+
+// ErrDRM is why a track can't play here: the web view has no key system
+// (Widevine or FairPlay) for encrypted audio, as on Android.
+const ErrDRM = "当前播放器不支持所需 DRM（Widevine / EME），无法播放加密媒体"
 
 // Err returns why the current track did not play, or "".
 func (p *Player) Err() string { return l10n.T(p.err) }
@@ -1452,7 +1565,7 @@ func (p *Player) loadSkipping(at, skipped int, play bool, from time.Duration) {
 	}
 	p.loading = true
 	p.updateIdle()
-	resolveMedia := resolve
+	resolveMedia := resolver
 	if m := p.takeAhead(t.ID); m != nil {
 		resolveMedia = func(string) (*spotify.Media, error) { return m, nil }
 	}
@@ -1834,7 +1947,7 @@ func (p *Player) mediaAhead() {
 		return
 	}
 	p.upNext.id, p.upNext.m = next.ID, nil
-	resolveMedia, web := resolve, p.Web
+	resolveMedia, web := resolver, p.Web
 	time.AfterFunc(aheadDelay, func() {
 		m, err := resolveMedia(next.URI())
 		if err != nil {
@@ -1869,6 +1982,22 @@ var (
 	resolve      = spotify.ResolveMedia
 	resolveVideo = spotify.ResolveVideo
 )
+
+// LocalMedia, when set, tells where a track of the phone's own music is:
+// given the track's URI, ok reports whether it is one, and m where it is
+// (spotify.Media.File, a URI of the phone's storage). The app sets it.
+var LocalMedia func(uri string) (m *spotify.Media, ok bool)
+
+// resolver finds where a track's audio is: in the phone's own music when
+// LocalMedia says it is one of those, else where Spotify keeps it.
+func resolver(uri string) (*spotify.Media, error) {
+	if LocalMedia != nil {
+		if m, ok := LocalMedia(uri); ok {
+			return m, nil
+		}
+	}
+	return resolve(uri)
+}
 
 // Session is where playback was left, to pick up again.
 type Session struct {

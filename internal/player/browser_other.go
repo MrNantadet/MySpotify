@@ -1,5 +1,5 @@
-//go:build !linux
+//go:build !linux && !android
 
 package player
 
-func startLinuxBrowser(w *Web) (bool, error) { return false, nil }
+func startExternalBrowser(w *Web) (bool, error) { return false, nil }

@@ -1,3 +1,5 @@
+//go:build linux && !android
+
 package player
 
 import (
@@ -12,6 +14,10 @@ import (
 	"vinyl/internal/l10n"
 	"vinyl/internal/qtweb"
 )
+
+// startExternalBrowser plays in Chrome, out of process, where the desktop's
+// web view has no key system (Linux).
+func startExternalBrowser(w *Web) (bool, error) { return startLinuxBrowser(w) }
 
 func startLinuxBrowser(w *Web) (bool, error) {
 	if qtweb.Enabled() {

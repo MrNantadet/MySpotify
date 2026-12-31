@@ -17,10 +17,29 @@ import (
 
 const pagePad = 40
 
+// pagePadAt is the pages' side padding: 40 DIPs, and 16 on a phone's narrow
+// screen so the content gets the room.
+func (a *app) pagePadAt(c *ui.Context) float32 {
+	w, _ := c.Size()
+	if onPhone(w) {
+		return 16
+	}
+	return pagePad
+}
+
+// pagePadTightAt is the tighter side padding lists and skeletons use.
+func (a *app) pagePadTightAt(c *ui.Context) float32 {
+	w, _ := c.Size()
+	if onPhone(w) {
+		return 8
+	}
+	return pagePad - 12
+}
+
 // columns returns how many cards of at least min DIPs fit across the page.
 func (a *app) columns(c *ui.Context, min float32) int {
 	w, _ := c.Size()
-	inner := w - sideWidth(w) - 2*pagePad
+	inner := w - sideWidth(w) - 2*a.pagePadAt(c)
 	return max(2, int((inner+20)/(min+20)))
 }
 
@@ -72,7 +91,8 @@ func (a *app) chartsPage(c *ui.Context) {
 		return
 	}
 	top, bottom := a.insets(c)
-	ui.Scroll(c.Key("charts")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
+	pad := a.pagePadAt(c)
+	ui.Scroll(c.Key("charts")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pad, bottom+48, pad).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
 		a.startMark(c)
 		defer a.endMark(c)
 		a.heading(c, l10n.T("排行榜"), l10n.T("Spotify 官方榜单"))
@@ -111,7 +131,7 @@ func (a *app) playlistCard(c *ui.Context, pl *spotify.Playlist) {
 	card := ui.ButtonBase(c).Column().Gap(10).AlignItems(ui.Stretch).Justify(ui.Start).FocusRing(false).Label(pl.DisplayName())
 	hovered := card.Hovered()
 	card.Children(func() {
-		art := ui.Box(c).AspectRatio(1).Radius(10)
+		art := ui.Box(c).AspectRatio(1).Radius(14)
 		lift := ui.Pose{}
 		if hovered {
 			lift = ui.Pose{Y: -3}
@@ -247,10 +267,18 @@ func (a *app) playlistPage(c *ui.Context) {
 
 func (a *app) playlistHeader(c *ui.Context, pl *spotify.Playlist, orig []int) {
 	p := a.pal
-	ui.Row(c).Gap(28).AlignItems(ui.End).Padding(0, 0, 26, 0).Children(func() {
-		ui.Box(c).Size(212, 212).Radius(14).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
+	w, _ := c.Size()
+	phone := onPhone(w)
+	coverSize, titleSize := float32(212), float32(30)
+	if phone {
+		coverSize, titleSize = 136, 24
+	}
+	cover := func() {
+		ui.Box(c).Size(coverSize, coverSize).Shrink(0).Radius(14).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
 			a.listArt(c, pl, 600, 14)
 		})
+	}
+	info := func() {
 		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
 			kind, countKey := l10n.T("歌单"), "songCount"
 			switch {
@@ -260,7 +288,7 @@ func (a *app) playlistHeader(c *ui.Context, pl *spotify.Playlist, orig []int) {
 				kind, countKey = l10n.T("播客"), "episodeCount"
 			}
 			ui.Text(c, kind).FontSize(12).FontWeight(600).TextColor(p.accent)
-			ui.Text(c, pl.DisplayName()).FontSize(30).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
+			ui.Text(c, pl.DisplayName()).FontSize(titleSize).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
 			ui.Row(c).AlignItems(ui.Center).Children(func() {
 				if len(pl.Artists) > 0 {
 					a.artistLinks(c.Key("by"), pl.Artists, 13, p.muted, p.text)
@@ -355,6 +383,19 @@ func (a *app) playlistHeader(c *ui.Context, pl *spotify.Playlist, orig []int) {
 				})
 			})
 		})
+	}
+	if phone {
+		// On a phone the cover goes over the names, rather than beside
+		// them where neither fits the narrow screen.
+		ui.Column(c).AlignItems(ui.Start).Gap(14).Padding(0, 0, 18, 0).Children(func() {
+			cover()
+			info()
+		})
+		return
+	}
+	ui.Row(c).Gap(28).AlignItems(ui.End).Padding(0, 0, 26, 0).Children(func() {
+		cover()
+		info()
 	})
 }
 
@@ -514,7 +555,8 @@ func (a *app) searchPage(c *ui.Context) {
 			msg = l10n.T("没有找到相关歌曲")
 		}
 		top, bottom := a.insets(c)
-		ui.Column(c).Grow(1).Padding(top+pageGap, pagePad, bottom, pagePad).Children(func() {
+		pad := a.pagePadAt(c)
+		ui.Column(c).Grow(1).Padding(top+pageGap, pad, bottom, pad).Children(func() {
 			a.heading(c, "“"+a.searched+"”", l10n.T("搜索"))
 			a.centered(c, msg, nil)
 		})
@@ -671,8 +713,12 @@ func (a *app) trackRows(c *ui.Context, tracks []spotify.Track, covers bool, head
 		playing := cur != nil && cur.ID == tr.ID
 		key := chosenKey(tr, at)
 		chosen := a.chosen.Has(key)
-		row := ui.ButtonBase(c.Key(tr.ID)).Height(54).PaddingX(12).Gap(14).Radius(10).AlignItems(ui.Center).FocusRing(false).Label(tr.Name).
-			ContextMenu(a.rowItems(tracks, pid, at, key))
+		row := ui.ButtonBase(c.Key(tr.ID)).Height(54).PaddingX(12).Gap(14).Radius(12).AlignItems(ui.Center).FocusRing(false).Label(tr.Name)
+		if !isLocalTrack(tr) {
+			// The phone's own files have no menu of Spotify's: no artist or
+			// album pages, no saving them to a playlist.
+			row = row.ContextMenu(a.rowItems(tracks, pid, at, key))
+		}
 		hovered := row.Hovered()
 		bg := ui.Transparent
 		switch {
@@ -731,7 +777,7 @@ func (a *app) trackRows(c *ui.Context, tracks []spotify.Track, covers bool, head
 			}
 			// A liked song's heart shows; the others' as the pointer is on them.
 			ui.Box(c).Size(32, 32).Center().Children(func() {
-				if a.liked[libraryID(tr)] || hovered {
+				if !isLocalTrack(tr) && (a.liked[libraryID(tr)] || hovered) {
 					a.likeButton(c.Key("like"), tr, 15, p.muted)
 				}
 			})
@@ -746,6 +792,12 @@ func (a *app) trackRows(c *ui.Context, tracks []spotify.Track, covers bool, head
 			})
 		})
 		if row.Clicked() && a.pick(row.ClickModifiers(), key, keys) && tr.Playable() {
+			if isLocalTrack(tr) {
+				// The phone's own music plays without a sign-in: nothing of
+				// it comes from Spotify.
+				a.playLocalTracks(shown(), i)
+				return
+			}
 			switch a.route.page {
 			case pagePlaylist:
 				if pl := a.playlists[a.route.playlist]; pl != nil {
@@ -758,7 +810,7 @@ func (a *app) trackRows(c *ui.Context, tracks []spotify.Track, covers bool, head
 			}
 			a.playFrom(a.routeItem(), shown(), i)
 		}
-	}).Grow(1).Padding(top+pageGap, pagePad-12, bottom+32, pagePad-12).ScrollbarInsets(top, 0, bottom, 0)
+	}).Grow(1).Padding(top+pageGap, a.pagePadTightAt(c), bottom+32, a.pagePadTightAt(c)).ScrollbarInsets(top, 0, bottom, 0)
 }
 
 // filterTracks returns the indexes of the tracks the query's words all

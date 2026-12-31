@@ -47,7 +47,7 @@ func TestLinuxBrowserLocalAudio(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer web.Close()
-	if started, err := startLinuxBrowser(web); err != nil || !started {
+	if started, err := startExternalBrowser(web); err != nil || !started {
 		t.Fatalf("started=%v err=%v", started, err)
 	}
 	select {

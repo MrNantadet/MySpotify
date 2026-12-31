@@ -38,12 +38,17 @@ func (a *app) changed() {
 func (a *app) settingsPage(c *ui.Context) {
 	p := a.pal
 	s := &a.settings
+	sw, _ := c.Size()
+	phone := onPhone(sw)
+	// Phones have no desktop window, tray, global shortcuts or folders to pick:
+	// those settings are left out there.
+	mobile := runtime.GOOS == "android" || runtime.GOOS == "ios"
 
 	// Tinted as the window the settings had to themselves, so their cards
 	// stand from the page as they did there.
 	top, bottom := a.insets(c)
 	ui.Scroll(c.Key("settings")).TrackScroll(&a.pageScroll).Grow(1).
-		Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0).
+		Padding(top+pageGap, a.pagePadAt(c), bottom+48, a.pagePadAt(c)).ScrollbarInsets(top, 0, bottom, 0).
 		Background(p.sidebar).Gap(8).Children(func() {
 		a.startMark(c)
 		defer a.endMark(c)
@@ -51,14 +56,26 @@ func (a *app) settingsPage(c *ui.Context) {
 			ui.Text(c, title).FontSize(12).FontWeight(600).TextColor(p.muted).Margin(14, 4, 4, 4)
 			ui.Column(c).Radius(12).Background(p.bg).Border(1, p.hairline).Dividers(1, p.hairline).Children(rows)
 		}
+		// On a phone the control goes under its label, where it has the
+		// row's whole width, rather than beside it where neither fits.
 		row := func(label, desc string, control func()) {
-			ui.Row(c).Padding(12, 16).Gap(16).AlignItems(ui.Center).MinHeight(48).Children(func() {
+			labels := func() {
 				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(3).Children(func() {
 					ui.Text(c, label).FontSize(13.5).FontWeight(500)
 					if desc != "" {
 						ui.Text(c, desc).FontSize(12).TextColor(p.muted).LineHeight(1.4)
 					}
 				})
+			}
+			if phone {
+				ui.Column(c).Padding(12, 16).Gap(10).Children(func() {
+					labels()
+					control()
+				})
+				return
+			}
+			ui.Row(c).Padding(12, 16).Gap(16).AlignItems(ui.Center).MinHeight(48).Children(func() {
+				labels()
 				control()
 			})
 		}
@@ -193,40 +210,44 @@ func (a *app) settingsPage(c *ui.Context) {
 					a.setZoom(z)
 				}
 			})
-			row(l10n.T("侧栏歌单视图"), "", func() {
-				i := 0
-				if s.MyPlaylistGrid {
-					i = 1
-				}
-				if segmented(c.Key("my-playlist-grid"), &i, l10n.T("列表"), l10n.T("网格")) {
-					s.MyPlaylistGrid = i == 1
-					a.changed()
-				}
-			})
-		})
-
-		group(l10n.T("窗口"), func() {
-			row(l10n.T("关闭窗口时退出"), l10n.T("关掉后音乐停止；不打开时，关闭窗口只是收起，音乐接着放"), func() {
-				if ui.Switch(c.Key("quit-on-close"), &s.QuitOnClose).Label(l10n.T("关闭窗口时退出")).Changed() {
-					a.changed()
-				}
-			})
-		})
-
-		group(l10n.T("全局快捷键"), func() {
-			for _, act := range hotkeyActions {
-				if act.id == "desk" && !deskHere {
-					continue
-				}
-				desc := ""
-				if a.hotkeyErr[act.id] {
-					desc = l10n.T("被占用了，换一个")
-				}
-				row(l10n.T(act.label), desc, func() { a.hotkeyButton(c, act.id, l10n.T(act.label)) })
+			if !phone {
+				row(l10n.T("侧栏歌单视图"), "", func() {
+					i := 0
+					if s.MyPlaylistGrid {
+						i = 1
+					}
+					if segmented(c.Key("my-playlist-grid"), &i, l10n.T("列表"), l10n.T("网格")) {
+						s.MyPlaylistGrid = i == 1
+						a.changed()
+					}
+				})
 			}
 		})
-		ui.Text(c, fmt.Sprintf(l10n.T("快捷键说明"), hotkeyLabel("Ctrl"), hotkeyLabel("Alt"), hotkeyLabel("Super"))).
-			FontSize(12).TextColor(p.muted).LineHeight(1.4).Margin(2, 4, 0, 4)
+
+		if !mobile {
+			group(l10n.T("窗口"), func() {
+				row(l10n.T("关闭窗口时退出"), l10n.T("关掉后音乐停止；不打开时，关闭窗口只是收起，音乐接着放"), func() {
+					if ui.Switch(c.Key("quit-on-close"), &s.QuitOnClose).Label(l10n.T("关闭窗口时退出")).Changed() {
+						a.changed()
+					}
+				})
+			})
+
+			group(l10n.T("全局快捷键"), func() {
+				for _, act := range hotkeyActions {
+					if act.id == "desk" && !deskHere {
+						continue
+					}
+					desc := ""
+					if a.hotkeyErr[act.id] {
+						desc = l10n.T("被占用了，换一个")
+					}
+					row(l10n.T(act.label), desc, func() { a.hotkeyButton(c, act.id, l10n.T(act.label)) })
+				}
+			})
+			ui.Text(c, fmt.Sprintf(l10n.T("快捷键说明"), hotkeyLabel("Ctrl"), hotkeyLabel("Alt"), hotkeyLabel("Super"))).
+				FontSize(12).TextColor(p.muted).LineHeight(1.4).Margin(2, 4, 0, 4)
+		}
 
 		group(l10n.T("网络"), func() {
 			desc := l10n.T("留空跟随系统代理；可填 http、https 或 socks5 代理，如 127.0.0.1:7890") + l10n.T(webProxyNote)
@@ -388,7 +409,7 @@ func (a *app) settingsPage(c *ui.Context) {
 					a.applyCacheLimit()
 				}
 			})
-			if cache := a.partCache(); cache != nil {
+			if cache := a.partCache(); cache != nil && !mobile {
 				row(l10n.T("缓存位置"), cmp.Or(a.cacheDirErr, cache.Dir()), func() {
 					if s.CacheDir != "" && ui.Button(c.Key("cache-dir-default"), l10n.T("恢复默认")).Clicked() {
 						a.moveCache("")

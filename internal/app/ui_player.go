@@ -11,6 +11,7 @@ import (
 
 	"vinyl/internal/l10n"
 	"vinyl/internal/player"
+	"vinyl/internal/spotify"
 )
 
 // scrubState is a progress bar's own: the value dragged, while it is, and
@@ -387,11 +388,15 @@ func (a *app) transport(c *ui.Context, color, dim, on ui.Color, size float32) {
 			a.rateButton(c.Key("rate"), dim, on, size)
 		} else {
 			shuffle := dim
-			if pl.Shuffle() {
+			if pl.Mode() == player.ModeShuffle {
 				shuffle = on
 			}
 			if iconButton(c.Key("shuffle"), iconShuffle, size*0.62, shuffle, l10n.T("随机播放")).Clicked() {
-				pl.ToggleShuffle()
+				if pl.Mode() == player.ModeShuffle {
+					pl.SetMode(player.ModeLinear)
+				} else {
+					pl.SetMode(player.ModeShuffle)
+				}
 			}
 		}
 		if iconButton(c.Key("prev"), iconPrev, size*0.85, color, l10n.T("上一首")).Clicked() {
@@ -404,14 +409,36 @@ func (a *app) transport(c *ui.Context, color, dim, on ui.Color, size float32) {
 			pl.Next()
 		}
 		repeat, ricon := dim, iconRepeat
-		switch pl.Repeat() {
-		case player.RepeatAll:
+		switch pl.Mode() {
+		case player.ModeRepeatAll:
 			repeat = on
-		case player.RepeatOne:
+		case player.ModeRepeatOne:
 			repeat, ricon = on, iconRepeat1
 		}
 		if iconButton(c.Key("repeat"), ricon, size*0.62, repeat, l10n.T("循环")).Clicked() {
-			pl.CycleRepeat()
+			pl.CycleRepeatMode()
+		}
+	})
+}
+
+// phoneTransport is the transport of a phone's Now Playing: previous, play
+// and next only, beside the playback mode's own control, so the row stays
+// clean and the mode is set from one place. An episode keeps its speed
+// button where shuffle sits on the desktops.
+func (a *app) phoneTransport(c *ui.Context, color, dim, on ui.Color, size float32) {
+	pl := a.pl
+	ui.Row(c).Gap(size * 0.9).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+		if tr := pl.Current(); tr != nil && tr.Episode && !a.isRemote() {
+			a.rateButton(c.Key("rate"), dim, on, size*0.8)
+		}
+		if iconButton(c.Key("prev"), iconPrev, size*0.9, color, l10n.T("上一首")).Clicked() {
+			pl.Prev()
+		}
+		if playButton(c.Key("play"), pl.Playing(), size*1.35, color).Clicked() {
+			pl.TogglePlay()
+		}
+		if iconButton(c.Key("next"), iconNext, size*0.9, color, l10n.T("下一首")).Clicked() {
+			pl.Next()
 		}
 	})
 }
@@ -457,15 +484,24 @@ func (a *app) setRate(r float64) {
 }
 
 // playerBar runs along the foot of the content: what plays, its controls
-// and its progress, and the volume.
+// and its progress, and the volume. On a phone it is one compact row, and the
+// rest of the controls are in Now Playing.
 func (a *app) playerBar(c *ui.Context) {
 	p := a.pal
 	pl := a.pl
 	tr := pl.Current()
 	a.tickTimes(c)
+	w, _ := c.Size()
+	// On a phone the bar is a card floating over the foot of the page, which
+	// scrolls under it without the frosted edge: a material is a blur of the
+	// page each frame, and the card stands on its own.
+	if onPhone(w) {
+		a.phonePlayerBar(c, tr)
+		return
+	}
 	// Over the foot of the page: while content is under it, its edge frosts
 	// it, with a hairline along the top.
-	edge := ui.Box(c.Key("bottom-edge")).Absolute().Left(0).Right(0).Bottom(0).Height(playerBarHeight).
+	edge := ui.Box(c.Key("bottom-edge")).Absolute().Left(0).Right(0).Bottom(0).Height(a.barHeight(c)).
 		Material(glass.ScrollEdge{Hard: true, Bottom: true, Background: p.bg})
 	edge.Opacity(edgeShown(edge, a.underBottom))
 	// The sides share what is left around the middle, which can shrink to
@@ -479,7 +515,6 @@ func (a *app) playerBar(c *ui.Context) {
 	if a.connect != nil {
 		controls += 32 + 4
 	}
-	w, _ := c.Size()
 	room := w - sideWidth(w) - 1 - 2*20 - 2*20 - 150 - 300 - controls
 	mv := tr != nil && pl.HasVideo() && room >= 32+4
 	videoSpace := float32(0)
@@ -526,7 +561,9 @@ func (a *app) playerBar(c *ui.Context) {
 			if info.Clicked() {
 				a.nowPlaying = true
 			}
-			a.likeButton(c.Key("like"), tr, 16, p.muted).Margin(0, 0, 0, 4).Shrink(0)
+			if !isLocalTrack(tr) {
+				a.likeButton(c.Key("like"), tr, 16, p.muted).Margin(0, 0, 0, 4).Shrink(0)
+			}
 		})
 
 		// Controls over the progress.
@@ -568,6 +605,69 @@ func (a *app) playerBar(c *ui.Context) {
 			}
 			a.connectButton(c)
 			a.volumeButton(c, p.text.Alpha(0.75))
+		})
+	})
+}
+
+// phonePlayerBar is the player on a phone: a card floating over the foot of
+// the page, rounded and lifted, with the cover, the names, the mode, the
+// heart and the transport of the moment, and the progress along its foot. A
+// tap on the song opens Now Playing, which holds the rest of the controls.
+func (a *app) phonePlayerBar(c *ui.Context, tr *spotify.Track) {
+	p := a.pal
+	pl := a.pl
+	ui.Box(c).Absolute().Left(10).Right(10).Bottom(6).Height(60).Radius(20).
+		Background(p.raised).Border(1, p.hairline).Shadow(0, 10, 28, -8, p.cardShade).Children(func() {
+		ui.Row(c).Absolute().Left(0).Right(0).Top(0).Bottom(12).Padding(2, 8, 6, 10).Gap(2).AlignItems(ui.Center).Children(func() {
+			info := ui.ButtonBase(c.Key("info")).Grow(1).Shrink(1).MinWidth(0).Gap(10).AlignItems(ui.Center).Justify(ui.Start).FocusRing(false).Label(l10n.T("打开正在播放"))
+			info.Children(func() {
+				if tr == nil {
+					ui.Box(c).Size(44, 44).Shrink(0).Radius(10).Background(p.hover).Center().Children(func() {
+						ui.Icon(c, iconNote).Size(16, 16).TextColor(p.faint)
+					})
+					ui.Text(c, l10n.T("未在播放")).FontSize(13.5).TextColor(p.muted).SingleLine()
+					return
+				}
+				ui.Box(c).Size(44, 44).Shrink(0).Children(func() {
+					a.cover(c, tr.Album.PicURL, 120, 44, 10).Shadow(0, 2, 8, 0, p.cardShade)
+				})
+				ui.Column(c).Shrink(1).MinWidth(0).Gap(2).Children(func() {
+					ui.Text(c, tr.Name).FontSize(14).FontWeight(600).SingleLine()
+					switch {
+					case pl.Loading():
+						ui.Text(c, l10n.T("正在缓冲…")).FontSize(12).TextColor(p.muted).SingleLine()
+					case pl.Err() != "":
+						ui.Text(c, pl.Err()).FontSize(12).TextColor(p.accent).SingleLine()
+					default:
+						ui.Text(c, tr.ArtistNames()).FontSize(12).TextColor(p.muted).SingleLine()
+					}
+				})
+			})
+			if info.Clicked() {
+				a.nowPlaying = true
+			}
+			mode := pl.Mode()
+			modeCol := p.muted
+			if mode != player.ModeLinear {
+				modeCol = p.accent
+			}
+			if iconButton(c.Key("mode"), modeIcon(mode), 15, modeCol, l10n.T("播放模式")+": "+modeLabel(mode)).Clicked() {
+				pl.CycleMode()
+			}
+			if tr != nil && !isLocalTrack(tr) {
+				a.likeButton(c.Key("like"), tr, 15, p.muted).Shrink(0)
+			}
+			if playButton(c.Key("play"), pl.Playing(), 24, p.text).Clicked() {
+				pl.TogglePlay()
+			}
+			if iconButton(c.Key("next"), iconNext, 18, p.text, l10n.T("下一首")).Clicked() {
+				pl.Next()
+			}
+		})
+		// Along the foot of the card: drag it to seek. Without smoke, which
+		// the phone's bar has no room for and which costs frames.
+		ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(12).Padding(0, 14, 0, 14).Children(func() {
+			a.scrubber(c.Key("bar-scrub"), &a.barScrub, p.press, p.text, 12, ui.Transparent).Grow(1)
 		})
 	})
 }

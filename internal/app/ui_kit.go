@@ -27,6 +27,7 @@ type palette struct {
 	accent    ui.Color
 	onAccent  ui.Color
 	cardShade ui.Color
+	raised    ui.Color // the cards that float over a page, as the phone's player
 }
 
 func paletteFor(t *ui.Theme) palette {
@@ -44,6 +45,7 @@ func paletteFor(t *ui.Theme) palette {
 			accent:    ui.Oklch(0.66, 0.2, 22),
 			onAccent:  ui.Hex("#ffffff"),
 			cardShade: ui.RGBA(0, 0, 0, 0.45),
+			raised:    ui.Hex("#202025"),
 		}
 	}
 	return palette{
@@ -58,6 +60,7 @@ func paletteFor(t *ui.Theme) palette {
 		accent:    ui.Oklch(0.6, 0.21, 24),
 		onAccent:  ui.Hex("#ffffff"),
 		cardShade: ui.RGBA(0, 0, 0, 0.16),
+		raised:    ui.Hex("#f5f5f8"),
 	}
 }
 

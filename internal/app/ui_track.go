@@ -58,14 +58,22 @@ func (a *app) trackPage(c *ui.Context) {
 func (a *app) trackHeader(c *ui.Context, pg *spotify.TrackPage) {
 	p := a.pal
 	tr := &pg.Track
-	ui.Row(c).Gap(28).AlignItems(ui.End).Padding(0, 0, 26, 0).Children(func() {
-		ui.Box(c).Size(212, 212).Radius(14).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
+	w, _ := c.Size()
+	phone := onPhone(w)
+	coverSize, titleSize := float32(212), float32(30)
+	if phone {
+		coverSize, titleSize = 136, 24
+	}
+	cover := func() {
+		ui.Box(c).Size(coverSize, coverSize).Shrink(0).Radius(14).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
 			a.coverFill(c, tr.Album.PicURL, 600, 14)
 		})
+	}
+	info := func() {
 		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
 			ui.Text(c, l10n.T("songKind")).FontSize(12).FontWeight(600).TextColor(p.accent)
-			ui.Text(c, tr.Name).FontSize(30).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
-			ui.Row(c).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, tr.Name).FontSize(titleSize).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
+			ui.Row(c).Wrap().AlignItems(ui.Center).Children(func() {
 				a.artistLinks(c.Key("by"), tr.Artists, 13, p.muted, p.text)
 				if tr.Album.Name != "" {
 					ui.Text(c, " · ").FontSize(13).TextColor(p.muted).Shrink(0)
@@ -83,7 +91,7 @@ func (a *app) trackHeader(c *ui.Context, pg *spotify.TrackPage) {
 				}
 				ui.Text(c, " · "+strings.Join(meta, " · ")).FontSize(13).TextColor(p.muted).Shrink(0)
 			})
-			ui.Row(c).Gap(10).Margin(10, 0, 0, 0).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).Wrap().Gap(10).Margin(10, 0, 0, 0).AlignItems(ui.Center).Children(func() {
 				cur := a.pl.Current()
 				ours := cur != nil && cur.ID == tr.ID
 				playing := ours && a.pl.Playing()
@@ -106,7 +114,20 @@ func (a *app) trackHeader(c *ui.Context, pg *spotify.TrackPage) {
 				a.songMenu(c.Key("more"), tr, 18, p.muted)
 			})
 		})
-	})
+	}
+	if phone {
+		// On a phone the cover goes over the names, rather than beside
+		// them where neither fits the narrow screen.
+		ui.Column(c).AlignItems(ui.Start).Gap(14).Padding(0, 0, 18, 0).Children(func() {
+			cover()
+			info()
+		})
+	} else {
+		ui.Row(c).Gap(28).AlignItems(ui.End).Padding(0, 0, 26, 0).Children(func() {
+			cover()
+			info()
+		})
+	}
 	if len(pg.Recommended) > 0 {
 		ui.Box(c).PaddingX(12).Children(func() { a.section(c, l10n.T("推荐")) })
 	}

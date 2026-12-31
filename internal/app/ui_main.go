@@ -11,6 +11,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"vinyl/internal/l10n"
+	"vinyl/internal/player"
+	"vinyl/internal/player/androidaudio"
 	"vinyl/internal/shazam"
 	"vinyl/internal/spotify"
 )
@@ -37,6 +39,10 @@ func (a *app) view(c *ui.Context) {
 	p := a.pal
 	t.Accent, t.AccentText = p.accent, p.onAccent
 	t.Selection = p.accent.Alpha(0.3)
+	// A toast is the app's own dark pill, not the theme's turned-over light
+	// one: white text on the raised dark surface reads on any screen, the
+	// full-screen dark player included.
+	t.Inverse, t.InverseText = ui.Hex("#26262c"), ui.Hex("#f5f5f7")
 	t.Font = appFont()
 	// The zoom makes all of the window as large as the system has text, not
 	// what takes the theme's size alone.
@@ -45,6 +51,20 @@ func (a *app) view(c *ui.Context) {
 	c.SetZoom(a.zoom(c))
 
 	a.shortcuts(c)
+
+	// A phone's web view has no key system for Spotify's audio, so the player
+	// can't start there: the official app or a computer plays what Connect
+	// sends. Say so once, rather than leaving the DRM error alone.
+	if runtime.GOOS == "android" {
+		if a.pl.Err() == l10n.T(player.ErrDRM) {
+			if !a.drmNotified {
+				a.drmNotified = true
+				a.toast = l10n.T("Android 应用内无法播放受 DRM 保护的音频：请在 Spotify 应用（本机或电脑）里开始播放，MySpotify 会自动控制它")
+			}
+		} else if a.pl.Err() == "" {
+			a.drmNotified = false
+		}
+	}
 
 	if c.Vibrancy() {
 		c.Root().Background(ui.Transparent)
@@ -263,6 +283,8 @@ func (a *app) show(r route) {
 		a.loadUser(r.user)
 	case pageSection:
 		a.loadSection(r.section)
+	case pageLocal:
+		a.loadLocal()
 	}
 }
 
@@ -325,6 +347,9 @@ func (a *app) sidebar(c *ui.Context) {
 			a.navItem(c, iconCharts, l10n.T("排行榜"), route{page: pageCharts})
 			a.navItem(c, iconBrowse, l10n.T("浏览"), route{page: pageBrowse})
 			a.navItem(c, iconRecent, l10n.T("最近播放"), route{page: pageRecent})
+			if androidaudio.Available() {
+				a.navItem(c, iconFolder, l10n.T("本地音乐"), route{page: pageLocal})
+			}
 			if a.searched != "" {
 				a.navItem(c, iconSearch, l10n.T("搜索结果"), route{page: pageSearch})
 			}
@@ -369,6 +394,21 @@ func (a *app) navItem(c *ui.Context, icon *ui.SVG, label string, r route) {
 // playerBarHeight is the height of the player along the foot of the pages.
 const playerBarHeight = 84
 
+// phoneBarHeight is the room the player takes at the foot of a phone's page:
+// a floating card one row of cover, name and controls high, with the
+// progress along its foot, and the gap under it.
+const phoneBarHeight = 72
+
+// barHeight is the height of the player bar along the foot: shorter on a
+// phone, where the screen is the scarce room.
+func (a *app) barHeight(c *ui.Context) float32 {
+	w, _ := c.Size()
+	if onPhone(w) {
+		return phoneBarHeight
+	}
+	return playerBarHeight
+}
+
 // pageGap is the room between the bar over a page and its content.
 const pageGap = 12
 
@@ -380,7 +420,7 @@ func (a *app) insets(c *ui.Context) (top, bottom float32) {
 		// The edge reaches a little below the traffic lights' strip.
 		top += topEdgePad
 	}
-	return top, playerBarHeight
+	return top, a.barHeight(c)
 }
 
 // topEdgePad is the room the edge over a page leaves below the strip, on
@@ -515,6 +555,8 @@ func (a *app) content(c *ui.Context) {
 		a.listenPage(c)
 	case pageStats:
 		a.statsPage(c)
+	case pageLocal:
+		a.localPage(c)
 	}
 }
 

@@ -1,0 +1,16 @@
+{
+  "mobile": {
+    "id": "androidaudio",
+    "android": {
+      "sources": ["android/*.kt"],
+      "class": "AudioPlayerPlugin",
+      "permissions": ["WAKE_LOCK"],
+      "dependencies": [
+        "androidx.media3:media3-exoplayer:1.5.1",
+        "androidx.media3:media3-exoplayer-hls:1.5.1",
+        "androidx.media3:media3-datasource:1.5.1",
+        "androidx.documentfile:documentfile:1.0.1"
+      ]
+    }
+  }
+}

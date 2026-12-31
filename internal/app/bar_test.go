@@ -31,6 +31,33 @@ func TestPlayerBarKeepsTheSpeaker(t *testing.T) {
 	}
 }
 
+// On a phone the bar is one compact row: the song, the heart and the
+// transport fit the narrow screen, the volume moves into Now Playing, and a
+// tap on the song opens it.
+func TestPhonePlayerBarFits(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	a.pl.Cue([]spotify.Track{{ID: "7", Name: "Last Cross", Artists: []spotify.Artist{{Name: "Masami Mitsuoka"}}, Duration: 240000}})
+	tt := ui.NewTester(a.view, 360, 800)
+	tt.Frame()
+	for _, label := range []string{l10n.T("打开正在播放"), l10n.T("喜欢"), l10n.T("播放/暂停"), l10n.T("下一首")} {
+		r, ok := tt.Find(label)
+		if !ok || r.X < 0 || r.X+r.W > 360.5 {
+			t.Fatalf("%s at %+v (found %v), out of the screen", label, r, ok)
+		}
+	}
+	if _, ok := tt.Find(l10n.T("音量")); ok {
+		t.Error("the speaker shows in the phone's bar; it belongs in Now Playing")
+	}
+	if err := tt.Click(l10n.T("打开正在播放")); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.nowPlaying {
+		t.Error("a tap on the song doesn't open Now Playing")
+	}
+}
+
 // The wheel over the speaker shows the volume in percent over it, which
 // its three icons hardly told (#87), and the percent goes a moment after.
 func TestWheelOverTheSpeakerShowsTheVolume(t *testing.T) {

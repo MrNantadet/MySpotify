@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"vinyl/internal/l10n"
 	"vinyl/internal/spotify"
 )
 
@@ -62,6 +63,37 @@ func TestPaneTabsStayPut(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// On a phone Now Playing shows its back button and pane tabs without a
+// pointer hovering, and the queue sits under the controls where the tabs
+// reach it.
+func TestPhoneNowPlayingShowsTabsAndQueue(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	a.pl.Cue([]spotify.Track{
+		{ID: "7", Name: "Uno", Artists: []spotify.Artist{{Name: "A"}}, Duration: 200000},
+		{ID: "8", Name: "Dos", Artists: []spotify.Artist{{Name: "B"}}, Duration: 180000},
+	})
+	a.nowPlaying, a.npPane = true, paneLyrics
+	tt := ui.NewTester(a.view, 360, 800)
+	tt.Frame()
+	tt.Frame()
+	for _, tab := range []string{l10n.T("歌词"), l10n.T("律动"), l10n.T("列表")} {
+		if _, ok := tt.Find(tab); !ok {
+			t.Fatalf("tab %q doesn't show on a phone without hovering", tab)
+		}
+	}
+	if err := tt.Click(l10n.T("列表")); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.npPane != paneQueue {
+		t.Fatal("a tap on the queue's tab doesn't switch the pane")
+	}
+	if row, ok := tt.Find("Dos"); !ok || row.Y < 300 {
+		t.Fatalf("queue row %v (found %v) doesn't show under the controls", row, ok)
 	}
 }
 

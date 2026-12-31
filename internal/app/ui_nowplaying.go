@@ -146,6 +146,10 @@ func (a *app) nowPlayingBody(c *ui.Context, tr *spotify.Track, art *artwork, tin
 	if a.npPane != paneQueue {
 		a.queueAt = -1
 	}
+	if onPhone(w) {
+		a.phoneNowPlayingBody(c, tr, art, tint, accent, w, h)
+		return
+	}
 	{
 		// The top strip drags the window; the back button in its corner and
 		// the pane tabs at its center show only while the pointer is in the
@@ -203,8 +207,10 @@ func (a *app) nowPlayingBody(c *ui.Context, tr *spotify.Track, art *artwork, tin
 					if pl.HasVideo() {
 						a.mvButton(c)
 					}
-					a.likeButton(c.Key("like"), tr, 22, white.Alpha(0.7))
-					a.nowPlayingSongMenu(c.Key("more"), tr, 22, white.Alpha(0.7), tint).Margin(0, -8, 0, 0)
+					if !isLocalTrack(tr) {
+						a.likeButton(c.Key("like"), tr, 22, white.Alpha(0.7))
+						a.nowPlayingSongMenu(c.Key("more"), tr, 22, white.Alpha(0.7), tint).Margin(0, -8, 0, 0)
+					}
 				})
 				a.scrubber(c.Key("np-scrub"), &a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 16, accent.Mix(white, 0.35))
 				ui.Row(c).Children(func() {
@@ -255,6 +261,82 @@ func (a *app) nowPlayingBody(c *ui.Context, tr *spotify.Track, art *artwork, tin
 	}
 }
 
+// phoneNowPlayingBody is Now Playing on a phone: the back button and the
+// panes' tabs stay in the top strip, since a touch screen never hovers; the
+// cover and its controls sit above the lyrics or the queue, in the room left.
+func (a *app) phoneNowPlayingBody(c *ui.Context, tr *spotify.Track, art *artwork, tint, accent ui.Color, w, h float32) {
+	pl := a.pl
+	ui.Row(c).Height(topBar(c)).Padding(0, 8, 0, 14).AlignItems(ui.Center).Children(func() {
+		if iconButton(c.Key("close"), iconBack, 18, white.Alpha(0.7), l10n.T("返回")).Clicked() {
+			a.nowPlaying = false
+		}
+		ui.Row(c.Key("tabs")).Grow(1).Justify(ui.Center).Gap(6).Children(func() { a.paneTabs(c) })
+		ui.Box(c).Size(34, 34) // balances the back button, centering the tabs
+	})
+	if a.npPane == paneStage {
+		a.stage(c, tr, accent)
+		a.stageBar(c, tr, art, tint, accent)
+		return
+	}
+	coverSize := min(w-104, 208)
+	ui.Column(c).Padding(0, 20, 0, 20).Grow(1).Basis(0).Children(func() {
+		ui.Column(c).Justify(ui.Center).Children(func() {
+			a.npCover(c, tr, art, coverSize)
+		})
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Margin(24, 0, 12, 0).Children(func() {
+			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(4).Children(func() {
+				if r := pl.Radio(); r != "" {
+					a.radioChip(c, r)
+				}
+				ui.Text(c, tr.Name).FontSize(19).FontWeight(700).LetterSpacing(-0.3).SingleLine()
+				a.artistLinks(c.Key("by"), tr.Artists, 13, white.Alpha(0.6), white)
+			})
+			a.qualityBadge(c, white.Alpha(0.12), white.Alpha(0.7))
+			if pl.HasVideo() {
+				a.mvButton(c)
+			}
+			if !isLocalTrack(tr) {
+				a.likeButton(c.Key("like"), tr, 20, white.Alpha(0.7))
+				a.nowPlayingSongMenu(c.Key("more"), tr, 20, white.Alpha(0.7), tint).Margin(0, -8, 0, 0)
+			}
+		})
+		a.scrubber(c.Key("np-scrub"), &a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 16, accent.Mix(white, 0.35))
+		ui.Row(c).Children(func() {
+			ui.Text(c, clock(pl.Position())).FontSize(11).FontFeatures("tnum").TextColor(white.Alpha(0.5))
+			ui.Spacer(c)
+			status := "-" + clock(pl.Duration()-pl.Position())
+			if pl.Loading() {
+				status = l10n.T("正在缓冲…")
+			}
+			ui.Text(c, status).FontSize(11).FontFeatures("tnum").TextColor(white.Alpha(0.5))
+		})
+		ui.Box(c).Margin(4, 0, 6, 0).Children(func() {
+			a.phoneTransport(c, white, white.Alpha(0.45), a.pal.accent, 26)
+		})
+		// One row for the volume and the playback mode: cleaner, and the room
+		// it leaves goes to the lyrics.
+		ui.Row(c).Justify(ui.Center).AlignItems(ui.Center).Gap(8).Margin(2, 0, 4, 0).Children(func() {
+			sliderW := float32(92)
+			if a.connect != nil {
+				sliderW = 56
+			}
+			a.volumeSlider(c, white.Alpha(0.7), white.Alpha(0.18), sliderW)
+			if a.connect != nil {
+				a.nowPlayingConnectButton(c, tint)
+			}
+			a.modeChip(c, white.Alpha(0.85), a.pal.accent, white.Alpha(0.12))
+		})
+		ui.Column(c.Key("pane")).Grow(1).Basis(0).MinWidth(0).Margin(8, 0, 0, 0).Children(func() {
+			switch a.npPane {
+			case paneLyrics:
+				a.lyricsPane(c, tr, h)
+			default:
+				a.queuePane(c)
+			}
+		})
+	})
+}
+
 // reveal fades e in while the pointer is in the window, and out when it
 // leaves.
 func reveal(e ui.Element, shown bool) ui.Element {
@@ -287,9 +369,42 @@ func (a *app) paneTabs(c *ui.Context) {
 }
 
 // stageBar is the slim bar along the foot of the stage: what plays, where
-// it is, and the controls.
+// it is, and the controls. On a phone the song sits over the transport and
+// the times, which the narrow screen can't hold in one row.
 func (a *app) stageBar(c *ui.Context, tr *spotify.Track, art *artwork, tint, accent ui.Color) {
 	pl := a.pl
+	info := func() {
+		ui.Row(c).Grow(1).Basis(0).MinWidth(0).Gap(12).AlignItems(ui.Center).Children(func() {
+			if bmp := bitmap(art); bmp != nil {
+				cov := ui.Box(c.Key(tr.ID)).Size(44, 44)
+				in := artIn(cov, bmp)
+				cov.Children(func() { artImage(c, bmp, 8, in) })
+			}
+			ui.Column(c).Shrink(1).MinWidth(0).Gap(2).Children(func() {
+				ui.Text(c, tr.Name).FontSize(14).FontWeight(700).SingleLine()
+				a.artistLinks(c.Key("by"), tr.Artists, 12, white.Alpha(0.55), white)
+			})
+			if !isLocalTrack(tr) {
+				a.likeButton(c.Key("like"), tr, 17, white.Alpha(0.6))
+				a.nowPlayingSongMenu(c.Key("more"), tr, 17, white.Alpha(0.6), tint).Margin(0, 0, 0, -10)
+			}
+		})
+	}
+	if w, _ := c.Size(); onPhone(w) {
+		ui.Column(c).Padding(0, 16, 20, 16).Gap(8).Children(func() {
+			a.scrubber(c.Key("stage-scrub"), &a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 14, accent.Mix(white, 0.35))
+			info()
+			ui.Box(c).Children(func() { a.phoneTransport(c, white, white.Alpha(0.45), a.pal.accent, 24) })
+			ui.Row(c).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, clock(pl.Position())).FontSize(11).FontFeatures("tnum").TextColor(white.Alpha(0.5))
+				ui.Spacer(c)
+				a.modeChip(c, white.Alpha(0.85), a.pal.accent, white.Alpha(0.12))
+				ui.Spacer(c)
+				ui.Text(c, "/ "+clock(pl.Duration())).FontSize(11).FontFeatures("tnum").TextColor(white.Alpha(0.5))
+			})
+		})
+		return
+	}
 	ui.Column(c).Padding(0, 48, 28, 48).Gap(10).Children(func() {
 		a.scrubber(c.Key("stage-scrub"), &a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 14, accent.Mix(white, 0.35))
 		ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
@@ -303,8 +418,10 @@ func (a *app) stageBar(c *ui.Context, tr *spotify.Track, art *artwork, tint, acc
 					ui.Text(c, tr.Name).FontSize(14).FontWeight(700).SingleLine()
 					a.artistLinks(c.Key("by"), tr.Artists, 12, white.Alpha(0.55), white)
 				})
-				a.likeButton(c.Key("like"), tr, 17, white.Alpha(0.6))
-				a.nowPlayingSongMenu(c.Key("more"), tr, 17, white.Alpha(0.6), tint).Margin(0, 0, 0, -10)
+				if !isLocalTrack(tr) {
+					a.likeButton(c.Key("like"), tr, 17, white.Alpha(0.6))
+					a.nowPlayingSongMenu(c.Key("more"), tr, 17, white.Alpha(0.6), tint).Margin(0, 0, 0, -10)
+				}
 			})
 			a.transport(c, white, white.Alpha(0.45), a.pal.accent, 22)
 			ui.Row(c).Grow(1).Basis(0).MinWidth(0).Justify(ui.End).Children(func() {

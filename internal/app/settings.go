@@ -11,7 +11,10 @@ import (
 // settings are the listener's choices, kept in settings.json in the user
 // data directory.
 type settings struct {
-	// Language is empty to follow the system, or zh-Hans / zh-Hant / en / it / ja.
+	// SchemaVersion is the version of the saved settings; older files are
+	// migrated when loaded (2: closing the window quits by default).
+	SchemaVersion int `json:"schemaVersion,omitempty"`
+	// Language is empty to follow the system, or zh-Hans / zh-Hant / en / es / it / ja.
 	Language string `json:"language,omitempty"`
 	// Notch shows the quick player around the notch: the listener turns
 	// it on.
@@ -97,7 +100,9 @@ type settings struct {
 	// MVQueue shows the queue beside music videos filling Now Playing.
 	MVQueue bool `json:"mvQueue"`
 	// QuitOnClose quits the app as its window closes, rather than hiding
-	// it as music plays on.
+	// it as music plays on. It is on by default since schema 2, so the
+	// close button always closes the app unless the listener chooses
+	// otherwise.
 	QuitOnClose bool `json:"quitOnClose"`
 
 	// CacheMB is how many megabytes the parts of tracks kept on disk may
@@ -120,8 +125,12 @@ type settings struct {
 	path string // where they were loaded from, and are saved to
 }
 
+// settingsSchemaVersion is the current layout of settings.json. Version 2
+// made closing the window quit instead of hiding the app in the tray.
+const settingsSchemaVersion = 2
+
 func defaultSettings() settings {
-	return settings{NotchActivity: true, Appearance: "system", Volume: 0.8, CacheMB: 1024, MVLyrics: true, MVQueue: true, AutoUpdate: true}
+	return settings{SchemaVersion: settingsSchemaVersion, Language: "es", NotchActivity: true, Appearance: "system", Volume: 0.8, CacheMB: 1024, MVLyrics: true, MVQueue: true, AutoUpdate: true, QuitOnClose: true}
 }
 
 func settingsPath() (string, error) {
@@ -138,6 +147,18 @@ func loadSettings() settings {
 	if path, err := settingsPath(); err == nil {
 		if b, err := os.ReadFile(path); err == nil {
 			json.Unmarshal(b, &s)
+			// The file's own version, not the default filled in above:
+			// older versions hid the window in the tray on close, leaving
+			// the app running with no visible way to quit. Close now quits
+			// once; after that the listener can turn tray mode back on.
+			var saved struct {
+				SchemaVersion int `json:"schemaVersion"`
+			}
+			json.Unmarshal(b, &saved)
+			if saved.SchemaVersion < settingsSchemaVersion {
+				s.QuitOnClose = true
+				s.SchemaVersion = settingsSchemaVersion
+			}
 		}
 		s.path = path
 	}

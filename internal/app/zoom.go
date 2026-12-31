@@ -15,6 +15,14 @@ const minWidth, minHeight = 880, 580
 // page is as wide then as beside the sidebar in the smallest window.
 const narrowWidth = minWidth - sidebarWidth
 
+// phoneWidth is the widest layout that is still a phone's: a portrait phone or
+// a small window, where the bars and pages tighten to fit the narrow screen.
+const phoneWidth = 600
+
+// onPhone reports whether w is a phone's width, narrower than any desktop
+// window.
+func onPhone(w float32) bool { return w < phoneWidth }
+
 // sideWidth is what the sidebar takes of a layout w wide: nothing where the
 // page needs the room, which it then opens over (sideOpen).
 func sideWidth(w float32) float32 {

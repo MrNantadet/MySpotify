@@ -411,6 +411,7 @@
   "backendError Qt WebEngine 无法打开音频页": "backendError Qt WebEngine non riesce ad aprire la pagina audio",
   "音频播放进程已退出，点击播放重试": "Il processo audio è terminato. Premi Riproduci per riprovare.",
   "当前播放器不支持所需 DRM（Widevine / EME），无法播放加密媒体": "Questo player non supporta il DRM richiesto (Widevine / EME) per i contenuti cifrati.",
+  "Android 应用内无法播放受 DRM 保护的音频：请在 Spotify 应用（本机或电脑）里开始播放，MySpotify 会自动控制它": "Impossibile riprodurre su questo telefono. Controlla la connessione e riprova.",
   "播放没能开始，这台电脑可能解不开加密音频（DRM），点击播放重试": "La riproduzione non è partita. Questo computer potrebbe non riuscire a decifrare l'audio (DRM). Premi Riproduci per riprovare.",
   "这首歌暂时无法播放": "Questo brano al momento non è disponibile",
   "网络已断开，恢复后接着播放": "Sei offline. La riproduzione riprenderà alla riconnessione.",
@@ -580,5 +581,18 @@
   "删除预设": "Elimina preset",
   "界面缩放": "Zoom dell’interfaccia",
   "跟随系统时，和系统的文本大小一样放大。窗口大小不变：变窄时侧边栏会收起，还放不下时会小一些，把窗口拉大就好。也可以按 %s 和 %s 缩放，按 %s 恢复跟随系统": "«Sistema» segue la dimensione del testo del sistema. La finestra non cambia dimensione: se lo spazio è poco la barra laterale si nasconde, e se ancora non basta lo zoom è un po’ minore finché non allarghi la finestra. Puoi usare anche %s e %s, e %s per tornare a seguire il sistema.",
-  "侧边栏": "Barra laterale"
+  "侧边栏": "Barra laterale",
+  "本地音乐": "Musica locale",
+  "选择文件夹": "Scegli cartella",
+  "更改文件夹": "Cambia cartella",
+  "移除文件夹": "Rimuovi cartella",
+  "刷新": "Aggiorna",
+  "正在读取…": "Lettura…",
+  "这个文件夹里没有音乐": "Nessuna musica in questa cartella",
+  "选择手机里存放音乐的文件夹，就可以在这里播放，无需复制文件。": "Scegli una cartella del telefono con musica e riproducila qui, senza copiare file.",
+  "无法读取本地音乐": "Impossibile leggere la musica locale",
+  "播放模式": "Modalità di riproduzione",
+  "线性播放": "In ordine",
+  "列表循环": "Ripeti tutto",
+  "单曲循环": "Ripeti brano"
 }

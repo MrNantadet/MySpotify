@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -57,6 +58,27 @@ type Web struct {
 	outs       map[int]*webOut
 	// heads are the starts of files fetched ahead of playing (Prefetch).
 	heads []*head
+	// A phone's browser, out of the app (Android): the page is opened in
+	// the system's browser, which has the key system the web view lacks,
+	// and is driven through /commands as Linux's Chrome backend is.
+	browserMode   bool
+	browserURL    string
+	browserOpened time.Time
+	// native is the phone's own player (Android): the androidaudio plugin
+	// plays the local manifests and licences in the app itself, with no web
+	// view or browser at all. It takes the place of the page.
+	native nativePage
+	// lastPoll is when the browser last asked /commands, in Unix nanoseconds;
+	// polls is how many such requests are open now, and detached is when one
+	// was cut off because the page closed (0 while the page is there).
+	lastPoll atomic.Int64
+	polls    atomic.Int32
+	detached atomic.Int64
+	// The playback mode last told to the phone's own player, for its
+	// notification's mode button.
+	shuffle   bool
+	repeat    RepeatMode
+	modesSent bool
 
 	// Cache, if set, keeps the parts of tracks the page asks for.
 	Cache *Cache
@@ -69,7 +91,18 @@ func NewWeb() (*Web, error) {
 	if err != nil {
 		return nil, err
 	}
-	if started, err := startLinuxBrowser(w); started || err != nil {
+	// A phone plays in the app itself where it has its own player
+	// (Android); elsewhere, where the web view lacks a key system, an
+	// external browser does (Linux's Chrome). Otherwise the hidden window
+	// plays.
+	if started, err := startNativePlayer(w); started || err != nil {
+		if err != nil {
+			w.Close()
+			return nil, err
+		}
+		return w, nil
+	}
+	if started, err := startExternalBrowser(w); started || err != nil {
 		if err != nil {
 			w.Close()
 			return nil, err
@@ -79,6 +112,9 @@ func NewWeb() (*Web, error) {
 	w.win = mygo.NewWindow(mygo.WindowOptions{
 		Title: "Vinyl", Width: 320, Height: 240, Hidden: true, SkipTaskbar: true,
 		URL: "http://" + w.addr + "/?ks=" + keySystem,
+		// No one ever touches this hidden page, and on a phone's web view
+		// play() needs a gesture unless the page may start on its own.
+		Page: mygo.PageOptions{Autoplay: mygo.AutoplayAllow},
 	})
 	keepAwake(w.win)
 	go w.run()
@@ -96,6 +132,7 @@ func NewVideoWeb(host *mygo.Window) (*Web, error) {
 	w.view, err = host.NewWebView(mygo.WebViewOptions{
 		URL:             "http://" + w.addr + "/?video=1&ks=" + keySystem,
 		BackgroundColor: "#000000",
+		Page:            mygo.PageOptions{Autoplay: mygo.AutoplayAllow},
 	})
 	if err != nil {
 		w.Close()
@@ -148,6 +185,9 @@ func (w *Web) Close() {
 		}
 		if w.view != nil {
 			w.view.Destroy()
+		}
+		if n := w.nativePlayer(); n != nil {
+			n.Close()
 		}
 		w.mu.Lock()
 		clear(w.outs)
@@ -222,12 +262,36 @@ func (w *Web) nowPlaying(t *spotify.Track, cover []byte) {
 	if len(cover) > 0 {
 		artwork = "data:" + http.DetectContentType(cover) + ";base64," + base64.StdEncoding.EncodeToString(cover)
 	}
+	if n := w.nativePlayer(); n != nil {
+		n.Meta(t.Name, t.ArtistNames(), t.Album.Name, cover)
+		return
+	}
 	// JSON escapes what would end the script, as U+2028.
 	b, _ := json.Marshal(map[string]string{"title": t.Name, "artist": t.ArtistNames(), "album": t.Album.Name, "artwork": artwork})
 	w.send("vinyl.meta(" + string(b) + ")")
 }
 
+// syncModes tells the phone's own player how the queue plays (shuffled, or
+// repeating the queue or the one song), for the mode button of its
+// notification; a browser tab has no such button.
+func (w *Web) syncModes(shuffle bool, repeat RepeatMode) {
+	w.mu.Lock()
+	changed := !w.modesSent || w.shuffle != shuffle || w.repeat != repeat
+	if changed {
+		w.shuffle, w.repeat, w.modesSent = shuffle, repeat, true
+	}
+	n := w.native
+	w.mu.Unlock()
+	if changed && n != nil {
+		n.Modes(shuffle, int(repeat))
+	}
+}
+
 func (w *Web) setVolume(v float64) {
+	if n := w.nativePlayer(); n != nil {
+		n.Volume(v)
+		return
+	}
 	for {
 		select {
 		case w.vol <- v:
@@ -254,6 +318,9 @@ var uriAttr = regexp.MustCompile(`URI="([^"]*)"`)
 
 // Open loads m to play, paused at its start, and returns what plays it.
 func (w *Web) Open(m *spotify.Media) Output {
+	// A phone's browser tab may have been closed between songs: open it
+	// again on the same page, which takes up what is queued.
+	w.ensureBrowser()
 	lead := w.takeLead()
 	o := &webOut{w: w, dur: m.Duration, at: time.Now()}
 	w.mu.Lock()
@@ -268,6 +335,16 @@ func (w *Web) Open(m *spotify.Media) Output {
 	}
 	w.outs[o.gen] = o
 	w.mu.Unlock()
+	if n := w.nativePlayer(); n != nil {
+		local := ""
+		if o.file && !strings.HasPrefix(m.File, "http://") && !strings.HasPrefix(m.File, "https://") {
+			// A file of the phone's own (a local track): the player reads it
+			// where it is, not through the app's server.
+			local = m.File
+		}
+		n.Load(o.gen, o.file, lead, o.dur.Seconds(), local)
+		return o
+	}
 	switch {
 	case lead > 0 && o.file:
 		w.send(fmt.Sprintf("vinyl.load(%d,'file',%g)", o.gen, lead))
@@ -300,6 +377,9 @@ func (w *Web) takeLead() float64 {
 // SetCrossfade has the page tell when a song nears its end, within secs
 // of it; 0 for never.
 func (w *Web) SetCrossfade(secs float64) {
+	if w.nativePlayer() != nil {
+		return // the phone's own player plays one song at a time
+	}
 	w.send(fmt.Sprintf("vinyl.crossfade(%g)", secs))
 }
 
@@ -375,6 +455,10 @@ func (w *Web) close(gen int) {
 	w.mu.Lock()
 	delete(w.outs, gen)
 	w.mu.Unlock()
+	if n := w.nativePlayer(); n != nil {
+		n.Unload(gen)
+		return
+	}
 	w.send(fmt.Sprintf("vinyl.unload(%d)", gen))
 }
 
@@ -397,6 +481,10 @@ func (w *Web) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			http.Error(rw, "forbidden", http.StatusForbidden)
 			return
 		}
+		w.lastPoll.Store(time.Now().UnixNano())
+		w.polls.Add(1)
+		defer w.polls.Add(-1)
+		w.detached.Store(0)
 		rw.Header().Set("Cache-Control", "no-store")
 		rw.Header().Set("Content-Type", "application/json")
 		timer := time.NewTimer(20 * time.Second)
@@ -411,6 +499,9 @@ func (w *Web) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			rw.WriteHeader(http.StatusGone)
 			return
 		case <-r.Context().Done():
+			// The tab closed or went away while asking: it is no longer
+			// there to play, and the next track opens the browser again.
+			w.detached.Store(time.Now().UnixNano())
 			return
 		}
 		json.NewEncoder(rw).Encode(command)
@@ -438,25 +529,35 @@ func (w *Web) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		w.forward(rw, r, http.MethodGet, licenseHost+"/application-certificate")
 
 	case p == "/event" && r.Method == http.MethodPost:
-		var e struct {
-			Gen  int     `json:"gen"`
-			Type string  `json:"type"`
-			T    float64 `json:"t"`
-			Msg  string  `json:"msg"`
-			Seq  int     `json:"seq"`
-		}
+		var e pageEvent
 		if json.NewDecoder(io.LimitReader(r.Body, 8<<10)).Decode(&e) != nil {
 			http.Error(rw, "bad event", http.StatusBadRequest)
 			return
 		}
-		if e.Type == "ready" {
-			w.once.Do(func() { close(w.ready) })
-		} else if o := w.out(e.Gen); o != nil {
-			o.event(e.Type, time.Duration(e.T*float64(time.Second)), e.Msg, e.Seq)
-		}
+		w.deliverEvent(e)
 		rw.WriteHeader(http.StatusNoContent)
 	default:
 		http.NotFound(rw, r)
+	}
+}
+
+// pageEvent is what the page, or the phone's own player, reports: an event
+// of its audio at T seconds into the track, with the sequence and message of
+// ended and error events.
+type pageEvent struct {
+	Gen  int     `json:"gen"`
+	Type string  `json:"type"`
+	T    float64 `json:"t"`
+	Msg  string  `json:"msg"`
+	Seq  int     `json:"seq"`
+}
+
+// deliverEvent takes in an event the page or the phone's player reported.
+func (w *Web) deliverEvent(e pageEvent) {
+	if e.Type == "ready" {
+		w.once.Do(func() { close(w.ready) })
+	} else if o := w.out(e.Gen); o != nil {
+		o.event(e.Type, time.Duration(e.T*float64(time.Second)), e.Msg, e.Seq)
 	}
 }
 
@@ -682,9 +783,67 @@ func (o *webOut) Play() {
 	o.asked++
 	asked, started := o.asked, o.started
 	o.mu.Unlock()
-	o.w.send(fmt.Sprintf("vinyl.play(%d,%d)", o.gen, asked))
-	if !started {
+	if n := o.w.nativePlayer(); n != nil {
+		n.Play(o.gen, asked)
+	} else {
+		o.w.send(fmt.Sprintf("vinyl.play(%d,%d)", o.gen, asked))
+	}
+	// A phone's browser may hold the sound until the listener taps its
+	// page once: that wait is not a track that cannot play.
+	if !started && !o.w.inBrowser() {
 		startAfter(startTimeout, func() { o.unstarted(asked) })
+	}
+}
+
+// inBrowser reports whether the page plays in the phone's own browser.
+func (w *Web) inBrowser() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.browserMode
+}
+
+// ensureBrowser opens the phone's browser again on the page when it is no
+// longer there, closed between songs: a page that is there holds a /commands
+// request open, or asks again the moment one is answered.
+func (w *Web) ensureBrowser() {
+	w.mu.Lock()
+	mode, url, opened := w.browserMode, w.browserURL, w.browserOpened
+	w.mu.Unlock()
+	if !mode {
+		return
+	}
+	if w.polls.Load() > 0 {
+		return // the page is asking now
+	}
+	// A poll cut off with no poll after it: the tab closed. A connection the
+	// browser dropped and remade by itself asks again, and its poll's start
+	// is later than the cut-off, so it doesn't count as gone.
+	if d, lp := w.detached.Load(), w.lastPoll.Load(); d != 0 && lp <= d {
+		log.Printf("player: the browser page is gone; opening it again")
+		w.openBrowserAgain(url)
+		return
+	}
+	if lp := w.lastPoll.Load(); lp > 0 && time.Since(time.Unix(0, lp)) < 8*time.Second {
+		return // between two of its polls
+	}
+	// Opened a moment ago and never asked: the browser is still loading it.
+	if w.lastPoll.Load() == 0 && time.Since(opened) < 30*time.Second {
+		return
+	}
+	log.Printf("player: the browser page is gone; opening it again")
+	w.openBrowserAgain(url)
+}
+
+// openBrowserAgain opens the phone's browser on the page anew, as if it had
+// just been started.
+func (w *Web) openBrowserAgain(url string) {
+	w.mu.Lock()
+	w.browserOpened = time.Now()
+	w.mu.Unlock()
+	w.lastPoll.Store(0)
+	w.detached.Store(0)
+	if err := mygo.Shell.OpenExternal(url); err != nil {
+		log.Printf("player: opening the browser again: %v", err)
 	}
 }
 
@@ -715,6 +874,10 @@ func (o *webOut) Pause() {
 	o.asked++
 	asked := o.asked
 	o.mu.Unlock()
+	if n := o.w.nativePlayer(); n != nil {
+		n.Pause(o.gen, asked)
+		return
+	}
 	o.w.send(fmt.Sprintf("vinyl.pause(%d,%d)", o.gen, asked))
 }
 
@@ -728,11 +891,18 @@ func (o *webOut) Seek(t time.Duration) {
 	o.mu.Lock()
 	o.pos, o.at, o.heard = t, time.Now(), t
 	o.mu.Unlock()
+	if n := o.w.nativePlayer(); n != nil {
+		n.Seek(o.gen, t.Seconds())
+		return
+	}
 	o.w.send(fmt.Sprintf("vinyl.seek(%d,%.3f)", o.gen, t.Seconds()))
 }
 
 // SetEqualizer sets the gain of each band in dB, or none for nil.
 func (o *webOut) SetEqualizer(g []float64) {
+	if o.w.nativePlayer() != nil {
+		return // the phone's player has no equalizer (its settings leave it out)
+	}
 	arg := "null"
 	if g != nil {
 		b, _ := json.Marshal(g)
@@ -745,6 +915,9 @@ func (o *webOut) SetEqualizer(g []float64) {
 // is: by lufs, its loudness, if known, else a guess the page corrects as
 // it measures the track.
 func (o *webOut) SetNormalize(target, lufs float64, known bool) {
+	if o.w.nativePlayer() != nil {
+		return // the phone's player leaves levels as the mix has them
+	}
 	arg := "null"
 	if target != 0 {
 		arg = strconv.FormatFloat(target, 'f', -1, 64)
@@ -766,6 +939,10 @@ func (o *webOut) SetRate(r float64) {
 	now := time.Now()
 	o.pos, o.at, o.rate = o.position(now), now, r
 	o.mu.Unlock()
+	if n := o.w.nativePlayer(); n != nil {
+		n.Rate(o.gen, r)
+		return
+	}
 	o.w.send(fmt.Sprintf("vinyl.rate(%d,%g)", o.gen, r))
 }
 
@@ -807,6 +984,9 @@ func (o *webOut) OnNear(fn func()) (off func()) {
 
 // FadeAway keeps the song playing until the next can fade in over it.
 func (o *webOut) FadeAway() {
+	if o.w.nativePlayer() != nil {
+		return // the phone's player plays one song at a time
+	}
 	o.w.send(fmt.Sprintf("vinyl.leave(%d)", o.gen))
 }
 
@@ -885,7 +1065,7 @@ func (o *webOut) event(kind string, t time.Duration, msg string, seq int) {
 		system = strings.TrimPrefix(kind, "system-")
 		o.playing = system == "play"
 		o.running = o.running && o.playing
-	case "system-next", "system-previous", "system-seek":
+	case "system-next", "system-previous", "system-seek", "system-mode":
 		fn := o.onSystem
 		o.mu.Unlock()
 		if fn != nil {
