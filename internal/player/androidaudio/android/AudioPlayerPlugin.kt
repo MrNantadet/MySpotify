@@ -121,6 +121,7 @@ class AudioPlayerPlugin : MyGoPlugin {
             "modes" -> reply.success(null)
             "leave" -> reply.success(null)
             "pickFolder" -> { LocalMusic.pick(PluginHost.context, reply); return }
+            "chooseFolder" -> { LocalMusic.choose(PluginHost.context, args.optString("folder", ""), reply); return }
             "localFolder" -> { LocalMusic.folder(PluginHost.context, reply); return }
             "forgetFolder" -> { LocalMusic.forget(PluginHost.context, reply); return }
             else -> reply.failure(PluginFailure("NoMethod", method))

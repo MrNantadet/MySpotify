@@ -80,34 +80,36 @@ type app struct {
 	mineChecked  time.Time
 	mineTimer    *time.Timer
 
-	profile                             *spotify.Profile
-	mine, saved                         []spotify.Playlist   // the listener's playlists: made, and saved
-	followed                            []spotify.ArtistCard // the artists the listener follows
-	next                                *route               // the page to open once the frame is built (goTo)
-	nextSearch                          string               // a search to run once the frame is built, as goTo opens a page
-	signin                              signin               // the web player's window, which signs the listener in
-	accountOpen                         bool                 // the dropdown of the account row shows
-	npSongMenuOpen                      bool                 // the Liquid Glass song menu in Now Playing shows
-	liked                               map[string]bool      // the songs the listener likes
-	liking                              map[string]*liking   // the songs liked or unliked here, by ID
-	toast                               string               // a message to show once
-	drmNotified                         bool                 // the phone's DRM hint showed for this failure
+	profile        *spotify.Profile
+	mine, saved    []spotify.Playlist   // the listener's playlists: made, and saved
+	followed       []spotify.ArtistCard // the artists the listener follows
+	next           *route               // the page to open once the frame is built (goTo)
+	nextSearch     string               // a search to run once the frame is built, as goTo opens a page
+	signin         signin               // the web player's window, which signs the listener in
+	accountOpen    bool                 // the dropdown of the account row shows
+	npSongMenuOpen bool                 // the Liquid Glass song menu in Now Playing shows
+	liked          map[string]bool      // the songs the listener likes
+	liking         map[string]*liking   // the songs liked or unliked here, by ID
+	toast          string               // a message to show once
+	drmNotified    bool                 // the phone's DRM hint showed for this failure
 	// The phone's own music (Android): the folder picked, its tracks as the
 	// player queues them, and where each one's audio is.
-	localFolder  string
-	localTracks  []spotify.Track
-	localByID    map[string]spotify.Media
-	localLoading bool
-	localErr     string
-	naming                              nameDialog           // the name of a playlist asked for
-	deleting                            deleteDialog         // whether to delete a playlist, asked
-	radioStarting                       string               // the radio asked for its first songs, or ""
-	played                              []spotify.Track      // the songs Vinyl played, the latest first
-	playedFrom                          []spotify.HomeItem   // the lists, artists and podcasts Vinyl played them from
-	searches                            []string             // the listener's searches, the latest first
-	queuedFrom                          *queued              // what the queue was played from, until it plays
-	playSource                          playSource           // the list, artist or podcast the current queue came from
-	recentLists                         []spotify.Playlist   // what the listener played in Spotify's apps
+	localFolder                         string
+	localTracks                         []spotify.Track
+	localByID                           map[string]spotify.Media
+	localLoading                        bool
+	localErr                            string
+	localChoosing                       bool
+	localFolders                        []string
+	naming                              nameDialog         // the name of a playlist asked for
+	deleting                            deleteDialog       // whether to delete a playlist, asked
+	radioStarting                       string             // the radio asked for its first songs, or ""
+	played                              []spotify.Track    // the songs Vinyl played, the latest first
+	playedFrom                          []spotify.HomeItem // the lists, artists and podcasts Vinyl played them from
+	searches                            []string           // the listener's searches, the latest first
+	queuedFrom                          *queued            // what the queue was played from, until it plays
+	playSource                          playSource         // the list, artist or podcast the current queue came from
+	recentLists                         []spotify.Playlist // what the listener played in Spotify's apps
 	recentArtists                       []spotify.ArtistCard
 	recentLoading                       bool
 	foundAlbums, foundLists, foundShows []spotify.Playlist // the albums, playlists and podcasts a search found

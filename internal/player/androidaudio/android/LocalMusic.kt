@@ -12,19 +12,21 @@ import android.provider.MediaStore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
+import java.util.TreeSet
 
 /**
  * LocalMusic lists the music of the phone for the app to queue and play.
  * It asks for the audio permission and reads the audio files MediaStore
  * knows, which works for any folder of the phone, including those (the
  * root of storage, Download) Android's folder picker refuses for privacy.
- * The files play where they are, through their content URIs: nothing is
- * copied.
+ * The folder to play is chosen among the folders with music; the files
+ * play where they are, through their content URIs: nothing is copied.
  */
 object LocalMusic {
     private const val PREFS = "myspotify-local"
     private const val KEY = "tree" // the folder the old picker saved, dropped on forget
     private const val KEY_MEDIA = "media"
+    private const val KEY_FOLDER = "folder"
     private val AUDIO = setOf("mp3", "flac", "m4a", "aac", "ogg", "oga", "opus", "wav", "wma", "mka", "mp4")
     private val IGNORED = setOf("ringtones", "notifications", "alarms", "android")
     private data class Entry(val folder: String, val name: String, val uri: Uri, val durationMs: Long)
@@ -37,7 +39,7 @@ object LocalMusic {
     private fun granted(ctx: Context): Boolean =
         ctx.checkSelfPermission(permission()) == PackageManager.PERMISSION_GRANTED
 
-    /** pick asks for the audio permission and lists the phone's music. */
+    /** pick asks for the audio permission and offers the folders that have music. */
     fun pick(ctx: Context, reply: PluginReply) {
         PluginHost.requestPermissions(arrayOf(permission())) { ok ->
             if (!ok) {
@@ -46,23 +48,50 @@ object LocalMusic {
             }
             dropOldFolder(ctx)
             prefs(ctx).edit().putBoolean(KEY_MEDIA, true).apply()
-            listAsync(ctx, reply)
+            Thread {
+                try {
+                    val entries = query(ctx)
+                    val folders = JSONArray()
+                    folders.put("")
+                    val names = TreeSet<String>(String.CASE_INSENSITIVE_ORDER)
+                    for (e in entries) {
+                        if (e.folder.isNotEmpty()) names.add(e.folder)
+                    }
+                    for (name in names) folders.put(name)
+                    reply.success(
+                        JSONObject()
+                            .put("choosing", true)
+                            .put("name", "")
+                            .put("folders", folders)
+                            .put("tracks", JSONArray()),
+                    )
+                } catch (e: Exception) {
+                    reply.failure(PluginFailure("List", e.toString()))
+                }
+            }.start()
         }
     }
 
-    /** folder lists the phone's music if the listener allowed it before. */
+    /** choose plays the music of folder ("" for all of it) and remembers it. */
+    fun choose(ctx: Context, folder: String, reply: PluginReply) {
+        prefs(ctx).edit().putString(KEY_FOLDER, folder).apply()
+        listAsync(ctx, folder, reply)
+    }
+
+    /** folder lists the music of the folder chosen before, or nothing when none was. */
     fun folder(ctx: Context, reply: PluginReply) {
         if (!prefs(ctx).getBoolean(KEY_MEDIA, false) || !granted(ctx)) {
             reply.success(JSONObject().put("name", "").put("tracks", JSONArray()))
             return
         }
-        listAsync(ctx, reply)
+        val folder = prefs(ctx).getString(KEY_FOLDER, "") ?: ""
+        listAsync(ctx, folder, reply)
     }
 
     /** forget stops showing the phone's music. */
     fun forget(ctx: Context, reply: PluginReply) {
         dropOldFolder(ctx)
-        prefs(ctx).edit().remove(KEY_MEDIA).remove(KEY).apply()
+        prefs(ctx).edit().remove(KEY_MEDIA).remove(KEY).remove(KEY_FOLDER).apply()
         reply.success(null)
     }
 
@@ -76,17 +105,17 @@ object LocalMusic {
         }
     }
 
-    private fun listAsync(ctx: Context, reply: PluginReply) {
+    private fun listAsync(ctx: Context, folder: String, reply: PluginReply) {
         Thread {
             try {
-                reply.success(list(ctx))
+                reply.success(list(ctx, folder))
             } catch (e: Exception) {
                 reply.failure(PluginFailure("List", e.toString()))
             }
         }.start()
     }
 
-    private fun list(ctx: Context): JSONObject {
+    private fun query(ctx: Context): List<Entry> {
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val modern = Build.VERSION.SDK_INT >= 29
         val cols = arrayListOf(
@@ -130,7 +159,12 @@ object LocalMusic {
                 files.add(Entry(folder, name, ContentUris.withAppendedId(collection, id), dur))
             }
         }
-        files.sortWith(compareBy({ it.folder.lowercase(Locale.ROOT) }, { it.name.lowercase(Locale.ROOT) }))
+        return files
+    }
+
+    private fun list(ctx: Context, folder: String): JSONObject {
+        val files = query(ctx).filter { folder.isEmpty() || it.folder == folder }
+        files.sortedWith(compareBy({ it.folder.lowercase(Locale.ROOT) }, { it.name.lowercase(Locale.ROOT) }))
         val out = JSONArray()
         for (f in files) {
             out.put(
@@ -141,9 +175,10 @@ object LocalMusic {
                     .put("durationMs", f.durationMs),
             )
         }
+        val name = if (folder.isEmpty()) "Música del teléfono" else folder
         return JSONObject()
-            .put("name", "Música del teléfono")
-            .put("uri", collection.toString())
+            .put("name", name)
+            .put("uri", MediaStore.Audio.Media.EXTERNAL_CONTENT_URI.toString())
             .put("tracks", out)
     }
 }

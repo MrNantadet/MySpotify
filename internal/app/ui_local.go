@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"log"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -119,19 +120,21 @@ func (a *app) loadLocal() {
 				a.localErr = l10n.T("无法读取本地音乐")
 				return
 			}
+			a.localChoosing, a.localFolders = false, nil
 			a.setLocalFolder(f)
 		})
 	}()
 }
 
-// pickLocalFolder has the listener choose the folder of the phone's music to
-// play, and lists it. The picker runs in the system's file app, which comes
-// over the app until a folder is chosen.
+// pickLocalFolder asks for the phone's audio permission and offers the
+// folders that have music, chosen in the app: Android's own folder picker
+// turns down the root of storage, Download and other folders.
 func (a *app) pickLocalFolder() {
 	if !androidaudio.Available() || a.localLoading {
 		return
 	}
 	a.localLoading, a.localErr = true, ""
+	a.redraw()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()
@@ -141,11 +144,45 @@ func (a *app) pickLocalFolder() {
 			if err != nil {
 				log.Printf("local: pick: %v", err)
 				a.localErr = l10n.T("无法读取本地音乐")
+				a.redraw()
 				return
 			}
 			if f.Cancelled {
+				a.redraw()
 				return
 			}
+			if f.Choosing {
+				a.localChoosing, a.localFolders = true, f.Folders
+				a.redraw()
+				return
+			}
+			a.localChoosing, a.localFolders = false, nil
+			a.setLocalFolder(f)
+		})
+	}()
+}
+
+// chooseLocalFolder plays the music of folder ("" for all of it) and
+// remembers the choice for the next launches.
+func (a *app) chooseLocalFolder(folder string) {
+	if !androidaudio.Available() || a.localLoading {
+		return
+	}
+	a.localLoading, a.localErr = true, ""
+	a.redraw()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		f, err := androidaudio.ChooseLocalFolder(ctx, folder)
+		a.post(func() {
+			a.localLoading = false
+			if err != nil {
+				log.Printf("local: choose: %v", err)
+				a.localErr = l10n.T("无法读取本地音乐")
+				a.redraw()
+				return
+			}
+			a.localChoosing, a.localFolders = false, nil
 			a.setLocalFolder(f)
 		})
 	}()
@@ -162,6 +199,7 @@ func (a *app) forgetLocalFolder() {
 	}()
 	a.localFolder, a.localTracks = "", nil
 	a.localByID = map[string]spotify.Media{}
+	a.localChoosing, a.localFolders = false, nil
 	a.redraw()
 }
 
@@ -191,6 +229,28 @@ func (a *app) localPage(c *ui.Context) {
 	p := a.pal
 	top, bottom := a.insets(c)
 	pad := a.pagePadAt(c)
+	if a.localChoosing {
+		ui.Scroll(c.Key("local-choose")).Grow(1).Padding(top+pageGap, pad, bottom+48, pad).Children(func() {
+			a.startMark(c)
+			defer a.endMark(c)
+			a.heading(c, l10n.T("本地音乐"), l10n.T("选择文件夹"))
+			ui.Column(c.Key("local-folders")).Gap(10).Margin(10, 0, 16, 0).AlignItems(ui.Start).Children(func() {
+				for i, folder := range a.localFolders {
+					label := folder
+					if label == "" {
+						label = l10n.T("本地音乐")
+					}
+					if pillButton(c.Key("folder-"+strconv.Itoa(i)), iconFolder, label, p.hover.Over(p.bg), p.text).Clicked() {
+						a.chooseLocalFolder(folder)
+					}
+				}
+				if a.localLoading {
+					ui.Text(c, l10n.T("正在读取…")).FontSize(13).TextColor(p.muted)
+				}
+			})
+		})
+		return
+	}
 	header := func(c *ui.Context) {
 		a.heading(c, l10n.T("本地音乐"), a.localFolder)
 		ui.Row(c).Wrap().Gap(10).Margin(0, 0, 16, 0).AlignItems(ui.Center).Children(func() {

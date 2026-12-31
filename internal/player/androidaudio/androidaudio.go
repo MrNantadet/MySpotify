@@ -140,6 +140,8 @@ type LocalFolder struct {
 	URI       string       `json:"uri"`
 	Tracks    []LocalTrack `json:"tracks"`
 	Cancelled bool         `json:"cancelled"`
+	Choosing  bool         `json:"choosing"`
+	Folders   []string     `json:"folders"`
 }
 
 // PickLocalFolder has the listener choose the folder of the phone's music to
@@ -151,6 +153,17 @@ func PickLocalFolder(ctx context.Context) (LocalFolder, error) {
 		return f, errors.New("androidaudio: Android only")
 	}
 	err := mygo.Native(pluginID).Call(ctx, "pickFolder", map[string]any{}, &f)
+	return f, err
+}
+
+// ChooseLocalFolder lists the music of folder ("" for all of it) and
+// remembers the choice for the next launches.
+func ChooseLocalFolder(ctx context.Context, folder string) (LocalFolder, error) {
+	var f LocalFolder
+	if !Available() {
+		return f, errors.New("androidaudio: Android only")
+	}
+	err := mygo.Native(pluginID).Call(ctx, "chooseFolder", map[string]any{"folder": folder}, &f)
 	return f, err
 }
 
