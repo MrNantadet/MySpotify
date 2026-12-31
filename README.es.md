@@ -6,7 +6,7 @@
 
 **Un reproductor nativo de Spotify para Android, con la interfaz en español, inglés, italiano, japonés, chino simplificado y chino tradicional.**
 
-**English** · [Español](README.es.md) · [Italiano](README.it.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
+[English](README.md) · **Español** · [Italiano](README.it.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
 [![Descargar el APK](https://img.shields.io/badge/Descargar-APK%20%C2%B7%2022%2C6%20MB-ef3b45?style=for-the-badge)](https://github.com/MrNantadet/MySpotify/raw/refs/heads/main/MySpotify-0.4.54-android-arm64.apk)
 [![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3a6ea5?style=flat-square)](#requisitos)
