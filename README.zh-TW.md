@@ -60,18 +60,18 @@ adb install -r MySpotify-0.4.54-android-arm64.apk
 adb shell am start -n dev.margbug.vinyl/dev.mygo.MyGoActivity
 ```
 
-再次執行同樣的 `adb install -r` 會就地更新應用程式，保留設定、本機音樂資料夾與登入狀態。
+再次執行同樣的 `adb install -r` 會就地更新應用程式，保留設定、本機音樂權限與登入狀態。
 
 ## APK 裡有什麼
 
 - **應用程式內原生播放。** Media3/ExoPlayer 加上 Widevine（透過系統的 `MediaDrm`）：不需要瀏覽器，也沒有彈出視窗。播放時由前景服務維持背景與關螢幕播放；暫停或沒有播放時，服務會停止並移除通知，Android 可以像對待一般背景應用程式一樣關閉它。
 - **通知列與鎖定畫面控制。** 封面、歌名、歌手、進度、上一首 / 播放暫停 / 下一首以及播放模式；耳機與媒體按鍵同樣可用。
 - **播放模式。** 順序（清單順序）、隨機、全部重複（整個佇列）與單曲循環（目前歌曲），在「正在播放」裡的一個按鈕中切換。
-- **播放手機資料夾裡的本機音樂。** 用 Android 的檔案選擇器（Storage Access Framework）選擇資料夾；也會讀取子資料夾、顯示長度、拆分「歌手 - 歌名」格式的名稱，並去掉「(128 kbps)」之類的位元率後綴。檔案就地播放，不複製：支援 MP3、FLAC、M4A、AAC、OGG、Opus、WAV、WMA、MKA 與 MP4。本機音樂無需登入。
+- **手機上的本機音樂。** 允許存取音樂與音訊後，應用程式會列出裝置上儲存的所有音樂，不管放在哪裡（包括 Android 資料夾選擇器不允許選取的位置）；顯示長度、拆分「歌手 - 歌名」格式的名稱，並去掉「(128 kbps)」之類的位元率後綴。檔案就地播放，不複製：支援 MP3、FLAC、M4A、AAC、OGG、Opus、WAV、WMA、MKA 與 MP4。本機音樂無需登入。
 - **六種介面語言加系統語言。** Español（預設）、English、Italiano、日本語、简体中文與繁體中文。日期、複數、西班牙文風格的精簡數字和 Spotify 的標題都會跟隨所選語言；可隨時在 設定 › 外觀 › 語言 中更改。
 - **播放器及其頁面**：首頁、每日推薦、排行榜、搜尋、播放清單、專輯、歌手、來自 LRCLIB 與 NetEase 的歌詞（含翻譯）、MV、Podcast、佇列、電台、最近播放。
 - **手機版面**：精簡側欄、兩欄捷徑、堆疊標題、懸浮圓角播放列、含分頁與動態歌詞的「正在播放」、自適應圖示。
-- **沒有統計，也沒有追蹤。** 設定、登入狀態與選取的音樂資料夾都留在手機上。
+- **沒有統計，也沒有追蹤。** 設定、登入狀態與本機音樂權限都留在手機上。
 
 ## 原始碼
 
@@ -79,7 +79,7 @@ adb shell am start -n dev.margbug.vinyl/dev.mygo.MyGoActivity
 
 | 路徑 | 內容 |
 |---|---|
-| `internal/player/androidaudio/` | Android 音訊引擎：`AudioPlayerPlugin.kt`（ExoPlayer + Widevine）、`AudioControls.kt`（MediaSession、中繼資料與狀態）、`PlaybackService.kt`（前景服務與 MediaStyle 通知）、`LocalMusic.kt`（SAF 資料夾選擇與清單）以及 Go 繫結 `androidaudio.go` |
+| `internal/player/androidaudio/` | Android 音訊引擎：`AudioPlayerPlugin.kt`（ExoPlayer + Widevine）、`AudioControls.kt`（MediaSession、中繼資料與狀態）、`PlaybackService.kt`（前景服務與 MediaStyle 通知）、`LocalMusic.kt`（音訊權限與 MediaStore 清單）以及 Go 繫結 `androidaudio.go` |
 | `internal/app/` | 介面與頁面；`ui_local.go`（本機音樂）、`ui_mode.go`（播放模式）、`language.go`（西班牙文選項與格式） |
 | `internal/l10n/es.json` | 西班牙文詞條（旁邊還有其他五種語言） |
 | `third_party/mygo/` | 透過 `go.mod` 的 `replace` 使用的 [MyGo](https://github.com/egoist/mygo) 分支 |

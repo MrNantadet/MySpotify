@@ -60,18 +60,18 @@ adb install -r MySpotify-0.4.54-android-arm64.apk
 adb shell am start -n dev.margbug.vinyl/dev.mygo.MyGoActivity
 ```
 
-再次执行同样的 `adb install -r` 会原地更新应用，保留设置、本地音乐文件夹和登录状态。
+再次执行同样的 `adb install -r` 会原地更新应用，保留设置、本地音乐权限和登录状态。
 
 ## APK 里有什么
 
 - **应用内原生播放。** Media3/ExoPlayer 加 Widevine（通过系统的 `MediaDrm`）：不需要浏览器，也没有弹出窗口。播放时由前台服务保持后台和息屏播放；暂停或没有播放时，服务会停止并移除通知，Android 可以像对待普通后台应用一样关闭它。
 - **通知栏和锁屏控制。** 封面、歌名、歌手、进度、上一首 / 播放暂停 / 下一首以及播放模式；耳机和媒体按键同样可用。
 - **播放模式。** 顺序（列表顺序）、随机、全部重复（整个队列）和单曲循环（当前歌曲），在「正在播放」里的一个按钮中切换。
-- **播放手机文件夹里的本地音乐。** 用 Android 的文件选择器（Storage Access Framework）选择文件夹；也会读取子文件夹，显示时长，拆分「歌手 - 歌名」格式的名称，并去掉「(128 kbps)」之类的码率后缀。文件就地播放，不复制：支持 MP3、FLAC、M4A、AAC、OGG、Opus、WAV、WMA、MKA 和 MP4。本地音乐无需登录。
+- **手机上的本地音乐。** 允许访问音乐和音频后，应用会列出设备上保存的所有音乐，无论放在哪里（包括 Android 文件夹选择器不允许选择的位置）；显示时长，拆分「歌手 - 歌名」格式的名称，并去掉「(128 kbps)」之类的码率后缀。文件就地播放，不复制：支持 MP3、FLAC、M4A、AAC、OGG、Opus、WAV、WMA、MKA 和 MP4。本地音乐无需登录。
 - **六种界面语言加系统语言。** Español（默认）、English、Italiano、日本語、简体中文和繁體中文。日期、复数、西班牙语风格的紧凑数字和 Spotify 的标题都会跟随所选语言；可随时在 设置 › 外观 › 语言 中更改。
 - **播放器及其页面**：首页、每日推荐、排行榜、搜索、播放列表、专辑、歌手、来自 LRCLIB 和 NetEase 的歌词（含翻译）、MV、播客、队列、电台、最近播放。
 - **手机布局**：紧凑侧栏、两列快捷入口、堆叠标题、悬浮圆角播放条、带标签页和动态歌词的「正在播放」、自适应图标。
-- **没有统计，也没有追踪。** 设置、登录状态和选中的音乐文件夹都留在手机上。
+- **没有统计，也没有追踪。** 设置、登录状态和本地音乐权限都留在手机上。
 
 ## 源代码
 
@@ -79,7 +79,7 @@ adb shell am start -n dev.margbug.vinyl/dev.mygo.MyGoActivity
 
 | 路径 | 内容 |
 |---|---|
-| `internal/player/androidaudio/` | Android 音频引擎：`AudioPlayerPlugin.kt`（ExoPlayer + Widevine）、`AudioControls.kt`（MediaSession、元数据和状态）、`PlaybackService.kt`（前台服务和 MediaStyle 通知）、`LocalMusic.kt`（SAF 文件夹选择和列表）以及 Go 绑定 `androidaudio.go` |
+| `internal/player/androidaudio/` | Android 音频引擎：`AudioPlayerPlugin.kt`（ExoPlayer + Widevine）、`AudioControls.kt`（MediaSession、元数据和状态）、`PlaybackService.kt`（前台服务和 MediaStyle 通知）、`LocalMusic.kt`（音频权限和 MediaStore 列表）以及 Go 绑定 `androidaudio.go` |
 | `internal/app/` | 界面和页面；`ui_local.go`（本地音乐）、`ui_mode.go`（播放模式）、`language.go`（西班牙语选项和格式） |
 | `internal/l10n/es.json` | 西班牙语词条（旁边还有其他五种语言） |
 | `third_party/mygo/` | 通过 `go.mod` 里的 `replace` 使用的 [MyGo](https://github.com/egoist/mygo) 分支 |

@@ -60,18 +60,18 @@ To launch it from the computer:
 adb shell am start -n dev.margbug.vinyl/dev.mygo.MyGoActivity
 ```
 
-The same `adb install -r` updates the app in place, keeping settings, the local music folder and the session.
+The same `adb install -r` updates the app in place, keeping settings, the local music permission and the session.
 
 ## What is in the APK
 
 - **Native playback, in the app.** Media3/ExoPlayer with Widevine (through the system's `MediaDrm`): no browser and no pop-up window. While music plays, a foreground service keeps it playing in the background and with the screen off; when paused or not playing, the service stops and the notification goes away, so Android can close the app as any other.
 - **Notification and lock screen controls.** Cover, title, artist, progress, previous / play-pause / next and playback mode; headphones and media keys work too.
 - **Playback modes.** Lineal (list order), Aleatorio (shuffle), Repetir todo (repeat the queue) and Repetir una canción (repeat the current song), in one chip inside Now Playing.
-- **Local music from a folder of the phone.** Pick a folder with Android's file picker (Storage Access Framework); subfolders are read too, durations are shown, `Artist - Title` names are split and bitrate suffixes such as `(128 kbps)` are dropped. Files play from where they are, without copying them: MP3, FLAC, M4A, AAC, OGG, Opus, WAV, WMA, MKA and MP4. No sign-in is needed for local music.
+- **Local music from the phone.** Allow audio access and the app lists all the music stored on the device, wherever it is (including folders Android's folder picker won't let you choose); durations are shown, `Artist - Title` names are split and bitrate suffixes such as `(128 kbps)` are dropped. Files play from where they are, without copying them: MP3, FLAC, M4A, AAC, OGG, Opus, WAV, WMA, MKA and MP4. No sign-in is needed for local music.
 - **Six interface languages plus System**: Español (default), English, Italiano, 日本語, 简体中文 and 繁體中文. Dates, plural forms, Spanish-style compact numbers and Spotify's headings follow the chosen language; change it at any time in Settings › Appearance › Language.
 - **The player and its pages**: home, daily mixes, charts, search, playlists, albums, artists, lyrics from LRCLIB and NetEase with translation, music videos, podcasts, queue, radio, recently played.
 - **Phone layout**: compact sidebar, two-column shortcuts, stacked headers, a floating rounded player bar, Now Playing with tabs and animated lyrics, adaptive icon.
-- **No analytics or tracking.** Settings, session and the picked music folder stay on the phone.
+- **No analytics or tracking.** Settings, session and the local music permission stay on the phone.
 
 ## Source code
 
@@ -79,7 +79,7 @@ The full source of this build is in this repository:
 
 | Path | What it is |
 |---|---|
-| `internal/player/androidaudio/` | Android audio backend: `AudioPlayerPlugin.kt` (ExoPlayer + Widevine), `AudioControls.kt` (MediaSession, metadata and state), `PlaybackService.kt` (foreground service and MediaStyle notification), `LocalMusic.kt` (SAF folder picker and listing), and the Go bindings `androidaudio.go` |
+| `internal/player/androidaudio/` | Android audio backend: `AudioPlayerPlugin.kt` (ExoPlayer + Widevine), `AudioControls.kt` (MediaSession, metadata and state), `PlaybackService.kt` (foreground service and MediaStyle notification), `LocalMusic.kt` (audio permission and MediaStore listing), and the Go bindings `androidaudio.go` |
 | `internal/app/` | UI and pages; `ui_local.go` (local music), `ui_mode.go` (playback modes), `language.go` (Spanish option and formats) |
 | `internal/l10n/es.json` | Spanish catalogue (with the other five languages next to it) |
 | `third_party/mygo/` | Fork of [MyGo](https://github.com/egoist/mygo) used through the `replace` directive in `go.mod` |

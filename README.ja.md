@@ -60,18 +60,18 @@ adb install -r MySpotify-0.4.54-android-arm64.apk
 adb shell am start -n dev.margbug.vinyl/dev.mygo.MyGoActivity
 ```
 
-同じ `adb install -r` で、設定、ローカル音楽のフォルダー、ログイン状態を保ったままアプリを更新できます。
+同じ `adb install -r` で、設定、ローカル音楽の権限、ログイン状態を保ったままアプリを更新できます。
 
 ## APK に入っているもの
 
 - **アプリ内でのネイティブ再生。** Media3/ExoPlayer と Widevine（システムの `MediaDrm` 経由）を使用し、ブラウザーもポップアップウインドウも開きません。再生中はフォアグラウンドサービスがバックグラウンドや画面オフでも再生を維持します。一時停止中や再生していないときはサービスが止まり通知も消えるので、Android は他のアプリと同じようにこのアプリを終了できます。
 - **通知とロック画面の操作。** カバーアート、曲名、アーティスト、進行状況、前へ / 再生・一時停止 / 次へ、再生モードに対応。ヘッドホンやメディアキーも使えます。
 - **再生モード。** リニア（リスト順）、シャッフル、すべてリピート（キュー全体）、1 曲リピート（現在の曲）を「再生中」画面の 1 つのチップで切り替えられます。
-- **スマートフォンのフォルダーからのローカル音楽。** Android のファイルピッカー（Storage Access Framework）でフォルダーを選びます。サブフォルダーも読み込み、長さを表示し、「アーティスト - タイトル」形式の名前を分け、「(128 kbps)」のようなビットレート表記を除きます。ファイルはコピーせずその場で再生します。MP3、FLAC、M4A、AAC、OGG、Opus、WAV、WMA、MKA、MP4 に対応。ローカル音楽にはログイン不要です。
+- **スマートフォンのローカル音楽。** 音楽と音声へのアクセスを許可すると、Android のフォルダー選択では選べない場所も含め、端末に保存された音楽をすべて一覧表示します。長さを表示し、「アーティスト - タイトル」形式の名前を分け、「(128 kbps)」のようなビットレート表記を除きます。ファイルはコピーせずその場で再生します。MP3、FLAC、M4A、AAC、OGG、Opus、WAV、WMA、MKA、MP4 に対応。ローカル音楽にはログイン不要です。
 - **6 つのインターフェース言語とシステム。** Español（既定）、English、Italiano、日本語、简体中文、繁體中文。日付、複数形、スペイン語風の短縮数値、Spotify の見出しは選んだ言語に従います。設定 › 外観 › 言語 でいつでも変更できます。
 - **プレーヤーと各ページ**：ホーム、デイリーミックス、チャート、検索、プレイリスト、アルバム、アーティスト、LRCLIB と NetEase の歌詞（翻訳付き）、MV、ポッドキャスト、キュー、ラジオ、最近再生した項目。
 - **スマートフォン向けレイアウト**：コンパクトなサイドバー、2 列のショートカット、積み重ねたヘッダー、丸みのあるフローティング再生バー、タブと動く歌詞付きの「再生中」画面、アダプティブアイコン。
-- **分析も追跡もなし。** 設定、ログイン状態、選んだ音楽フォルダーは端末の中に残ります。
+- **分析も追跡もなし。** 設定、ログイン状態、ローカル音楽の権限は端末の中に残ります。
 
 ## ソースコード
 
@@ -79,7 +79,7 @@ adb shell am start -n dev.margbug.vinyl/dev.mygo.MyGoActivity
 
 | パス | 内容 |
 |---|---|
-| `internal/player/androidaudio/` | Android オーディオエンジン: `AudioPlayerPlugin.kt`（ExoPlayer + Widevine）、`AudioControls.kt`（MediaSession、メタデータ、状態）、`PlaybackService.kt`（フォアグラウンドサービスと MediaStyle 通知）、`LocalMusic.kt`（SAF のフォルダー選択と一覧）、Go バインディングの `androidaudio.go` |
+| `internal/player/androidaudio/` | Android オーディオエンジン: `AudioPlayerPlugin.kt`（ExoPlayer + Widevine）、`AudioControls.kt`（MediaSession、メタデータ、状態）、`PlaybackService.kt`（フォアグラウンドサービスと MediaStyle 通知）、`LocalMusic.kt`（音声権限と MediaStore の一覧）、Go バインディングの `androidaudio.go` |
 | `internal/app/` | 画面とページ。`ui_local.go`（ローカル音楽）、`ui_mode.go`（再生モード）、`language.go`（スペイン語の選択肢と書式） |
 | `internal/l10n/es.json` | スペイン語カタログ（他の 5 言語が隣にあります） |
 | `third_party/mygo/` | `go.mod` の `replace` で使っている [MyGo](https://github.com/egoist/mygo) のフォーク |

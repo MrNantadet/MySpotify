@@ -60,18 +60,18 @@ Per avviarla dal computer:
 adb shell am start -n dev.margbug.vinyl/dev.mygo.MyGoActivity
 ```
 
-Lo stesso `adb install -r` aggiorna l'app sul posto, mantenendo impostazioni, cartella della musica locale e sessione.
+Lo stesso `adb install -r` aggiorna l'app sul posto, mantenendo impostazioni, il permesso per la musica locale e la sessione.
 
 ## Cosa c'è nell'APK
 
 - **Riproduzione nativa, nell'app.** Media3/ExoPlayer con Widevine (tramite il `MediaDrm` di sistema): nessun browser e nessuna finestra pop-up. Un servizio in primo piano mantiene la musica in riproduzione in background e con lo schermo spento; in pausa o senza riproduzione si ferma e la notifica sparisce, così Android può chiudere l'app come qualsiasi altra.
 - **Controlli nella notifica e sulla schermata di blocco.** Copertina, titolo, artista, avanzamento, precedente / riproduci-pausa / successivo e modalità di riproduzione; funzionano anche gli auricolari e i tasti multimediali.
 - **Modalità di riproduzione.** Lineare (ordine della lista), Casuale (shuffle), Ripeti tutto (l'intera coda) e Ripeti un brano (il brano corrente), in un solo chip dentro «In riproduzione».
-- **Musica locale da una cartella del telefono.** Scegli una cartella con il selettore file di Android (Storage Access Framework); legge anche le sottocartelle, mostra la durata, separa i nomi «Artista - Titolo» e rimuove suffissi come «(128 kbps)». I file si riproducono da dove sono, senza copiarli: MP3, FLAC, M4A, AAC, OGG, Opus, WAV, WMA, MKA e MP4. Per la musica locale non serve accedere.
+- **Musica locale del telefono.** Consenti l'accesso a musica e audio e l'app elenca tutta la musica salvata sul dispositivo, ovunque sia (anche nelle cartelle che il selettore di Android non lascia scegliere); mostra la durata, separa i nomi «Artista - Titolo» e rimuove suffissi come «(128 kbps)». I file si riproducono da dove sono, senza copiarli: MP3, FLAC, M4A, AAC, OGG, Opus, WAV, WMA, MKA e MP4. Per la musica locale non serve accedere.
 - **Sei lingue d'interfaccia più Sistema.** Español (predefinito), English, Italiano, 日本語, 简体中文 e 繁體中文. Date, plurali, numeri compatti in stile spagnolo e le intestazioni di Spotify seguono la lingua scelta; si cambia in qualsiasi momento in Impostazioni › Aspetto › Lingua.
 - **Il lettore e le sue pagine**: home, mix giornalieri, classifiche, ricerca, playlist, album, artisti, testi da LRCLIB e NetEase con traduzione, video musicali, podcast, coda, radio, ascoltati di recente.
 - **Layout da telefono**: barra laterale compatta, scorciatoie su due colonne, intestazioni impilate, barra del lettore flottante arrotondata, «In riproduzione» con schede e testi animati, icona adattiva.
-- **Nessuna analisi né tracciamento.** Impostazioni, sessione e cartella musicale scelta restano sul telefono.
+- **Nessuna analisi né tracciamento.** Impostazioni, sessione e permesso per la musica locale restano sul telefono.
 
 ## Codice sorgente
 
@@ -79,7 +79,7 @@ Il codice completo di questa build è in questo repository:
 
 | Percorso | Cos'è |
 |---|---|
-| `internal/player/androidaudio/` | Motore audio Android: `AudioPlayerPlugin.kt` (ExoPlayer + Widevine), `AudioControls.kt` (MediaSession, metadati e stato), `PlaybackService.kt` (servizio in primo piano e notifica MediaStyle), `LocalMusic.kt` (selettore SAF e lista della cartella) e i binding Go `androidaudio.go` |
+| `internal/player/androidaudio/` | Motore audio Android: `AudioPlayerPlugin.kt` (ExoPlayer + Widevine), `AudioControls.kt` (MediaSession, metadati e stato), `PlaybackService.kt` (servizio in primo piano e notifica MediaStyle), `LocalMusic.kt` (permesso audio ed elenco con MediaStore) e i binding Go `androidaudio.go` |
 | `internal/app/` | Interfaccia e pagine; `ui_local.go` (musica locale), `ui_mode.go` (modalità di riproduzione), `language.go` (opzione spagnola e formati) |
 | `internal/l10n/es.json` | Catalogo spagnolo (con gli altri cinque lingue accanto) |
 | `third_party/mygo/` | Fork di [MyGo](https://github.com/egoist/mygo) usato con la direttiva `replace` in `go.mod` |
