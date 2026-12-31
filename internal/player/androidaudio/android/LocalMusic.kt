@@ -1,63 +1,72 @@
 package dev.mygo
 
-import android.app.Activity
+import android.Manifest
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
-import android.media.MediaMetadataRetriever
+import android.content.pm.PackageManager
 import android.net.Uri
-import androidx.documentfile.provider.DocumentFile
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
 /**
- * LocalMusic lists the music of a folder of the phone the listener picked
- * (a document tree, kept across launches by its persisted permission), for
- * the app to queue and play. The files play where they are, through their
- * content URIs: nothing is copied.
+ * LocalMusic lists the music of the phone for the app to queue and play.
+ * It asks for the audio permission and reads the audio files MediaStore
+ * knows, which works for any folder of the phone, including those (the
+ * root of storage, Download) Android's folder picker refuses for privacy.
+ * The files play where they are, through their content URIs: nothing is
+ * copied.
  */
 object LocalMusic {
     private const val PREFS = "myspotify-local"
-    private const val KEY = "tree"
+    private const val KEY = "tree" // the folder the old picker saved, dropped on forget
+    private const val KEY_MEDIA = "media"
     private val AUDIO = setOf("mp3", "flac", "m4a", "aac", "ogg", "oga", "opus", "wav", "wma", "mka", "mp4")
+    private val IGNORED = setOf("ringtones", "notifications", "alarms", "android")
+    private data class Entry(val folder: String, val name: String, val uri: Uri, val durationMs: Long)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** pick has the listener choose the folder; reply gets its listing, or cancelled. */
+    private fun permission(): String =
+        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    private fun granted(ctx: Context): Boolean =
+        ctx.checkSelfPermission(permission()) == PackageManager.PERMISSION_GRANTED
+
+    /** pick asks for the audio permission and lists the phone's music. */
     fun pick(ctx: Context, reply: PluginReply) {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-        try {
-            PluginHost.startForResult(intent) { code, data ->
-                val uri = data?.data
-                if (code != Activity.RESULT_OK || uri == null) {
-                    reply.success(JSONObject().put("cancelled", true))
-                    return@startForResult
-                }
-                try {
-                    ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                } catch (_: Exception) {
-                }
-                prefs(ctx).edit().putString(KEY, uri.toString()).apply()
-                listAsync(ctx, uri, reply)
+        PluginHost.requestPermissions(arrayOf(permission())) { ok ->
+            if (!ok) {
+                reply.failure(PluginFailure("Permission", "audio permission denied"))
+                return@requestPermissions
             }
-        } catch (e: Exception) {
-            reply.failure(PluginFailure("Picker", e.toString()))
+            dropOldFolder(ctx)
+            prefs(ctx).edit().putBoolean(KEY_MEDIA, true).apply()
+            listAsync(ctx, reply)
         }
     }
 
-    /** folder lists the folder picked before; empty when none was. */
+    /** folder lists the phone's music if the listener allowed it before. */
     fun folder(ctx: Context, reply: PluginReply) {
-        val saved = prefs(ctx).getString(KEY, "") ?: ""
-        if (saved.isEmpty()) {
+        if (!prefs(ctx).getBoolean(KEY_MEDIA, false) || !granted(ctx)) {
             reply.success(JSONObject().put("name", "").put("tracks", JSONArray()))
             return
         }
-        listAsync(ctx, Uri.parse(saved), reply)
+        listAsync(ctx, reply)
     }
 
-    /** forget drops the folder picked. */
+    /** forget stops showing the phone's music. */
     fun forget(ctx: Context, reply: PluginReply) {
+        dropOldFolder(ctx)
+        prefs(ctx).edit().remove(KEY_MEDIA).remove(KEY).apply()
+        reply.success(null)
+    }
+
+    private fun dropOldFolder(ctx: Context) {
         val saved = prefs(ctx).getString(KEY, "") ?: ""
         if (saved.isNotEmpty()) {
             try {
@@ -65,73 +74,76 @@ object LocalMusic {
             } catch (_: Exception) {
             }
         }
-        prefs(ctx).edit().remove(KEY).apply()
-        reply.success(null)
     }
 
-    private fun listAsync(ctx: Context, tree: Uri, reply: PluginReply) {
+    private fun listAsync(ctx: Context, reply: PluginReply) {
         Thread {
             try {
-                reply.success(list(ctx, tree))
+                reply.success(list(ctx))
             } catch (e: Exception) {
                 reply.failure(PluginFailure("List", e.toString()))
             }
         }.start()
     }
 
-    private fun list(ctx: Context, tree: Uri): JSONObject {
-        val root = try {
-            DocumentFile.fromTreeUri(ctx, tree)
+    private fun list(ctx: Context): JSONObject {
+        val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val modern = Build.VERSION.SDK_INT >= 29
+        val cols = arrayListOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.MIME_TYPE,
+        )
+        if (modern) cols.add(MediaStore.Audio.Media.RELATIVE_PATH) else cols.add(MediaStore.Audio.Media.DATA)
+        val files = ArrayList<Entry>()
+        val rootPath = Environment.getExternalStorageDirectory().absolutePath.trimEnd('/') + "/"
+        val cursor = try {
+            ctx.contentResolver.query(collection, cols.toTypedArray(), null, null, null)
         } catch (_: Exception) {
             null
-        } ?: return JSONObject().put("name", "").put("tracks", JSONArray())
-        val files = ArrayList<Triple<String, String, DocumentFile>>()
-        fun walk(dir: DocumentFile, rel: String) {
-            val children = try {
-                dir.listFiles()
-            } catch (_: Exception) {
-                emptyArray()
-            }
-            for (d in children) {
-                val name = d.name ?: continue
-                if (d.isDirectory) {
-                    walk(d, if (rel.isEmpty()) name else "$rel/$name")
-                } else if (d.isFile && isAudio(d, name)) {
-                    files.add(Triple(rel, name, d))
+        }
+        cursor?.use { c ->
+            val idI = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+            val nameI = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+            val durI = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+            val mimeI = c.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
+            val folderI = c.getColumnIndexOrThrow(if (modern) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA)
+            while (c.moveToNext()) {
+                val name = c.getString(nameI) ?: continue
+                val mime = c.getString(mimeI) ?: ""
+                val dur = if (c.isNull(durI)) 0L else c.getLong(durI)
+                // Short clips are notification and alarm sounds, not songs.
+                if (dur > 0 && dur < 1000) continue
+                val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                if (!mime.startsWith("audio/") && ext !in AUDIO) continue
+                val raw = c.getString(folderI) ?: ""
+                val folder = if (modern) {
+                    raw.trim('/')
+                } else if (raw.startsWith(rootPath)) {
+                    raw.removePrefix(rootPath).substringBeforeLast('/', "")
+                } else {
+                    raw.substringBeforeLast('/', "")
                 }
+                if (folder.substringBefore('/').lowercase(Locale.ROOT) in IGNORED) continue
+                val id = c.getLong(idI)
+                files.add(Entry(folder, name, ContentUris.withAppendedId(collection, id), dur))
             }
         }
-        walk(root, "")
-        files.sortWith(compareBy({ it.first.lowercase(Locale.ROOT) }, { it.second.lowercase(Locale.ROOT) }))
+        files.sortWith(compareBy({ it.folder.lowercase(Locale.ROOT) }, { it.name.lowercase(Locale.ROOT) }))
         val out = JSONArray()
-        for ((folder, name, d) in files) {
-            var durMs = 0L
-            val r = MediaMetadataRetriever()
-            try {
-                r.setDataSource(ctx, d.uri)
-                durMs = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-            } catch (_: Exception) {
-            } finally {
-                try {
-                    r.release()
-                } catch (_: Exception) {
-                }
-            }
+        for (f in files) {
             out.put(
                 JSONObject()
-                    .put("uri", d.uri.toString())
-                    .put("name", name)
-                    .put("folder", folder)
-                    .put("durationMs", durMs),
+                    .put("uri", f.uri.toString())
+                    .put("name", f.name)
+                    .put("folder", f.folder)
+                    .put("durationMs", f.durationMs),
             )
         }
-        return JSONObject().put("name", root.name ?: "").put("uri", tree.toString()).put("tracks", out)
-    }
-
-    private fun isAudio(d: DocumentFile, name: String): Boolean {
-        val type = d.type ?: ""
-        if (type.startsWith("audio/")) return true
-        val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
-        return ext in AUDIO
+        return JSONObject()
+            .put("name", "Música del teléfono")
+            .put("uri", collection.toString())
+            .put("tracks", out)
     }
 }

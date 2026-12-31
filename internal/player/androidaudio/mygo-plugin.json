@@ -4,7 +4,7 @@
     "android": {
       "sources": ["android/*.kt"],
       "class": "AudioPlayerPlugin",
-      "permissions": ["WAKE_LOCK", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK"],
+      "permissions": ["WAKE_LOCK", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "READ_MEDIA_AUDIO", "READ_EXTERNAL_STORAGE"],
       "application": [
         "<service android:name=\"dev.mygo.PlaybackService\" android:exported=\"false\" android:foregroundServiceType=\"mediaPlayback\" />"
       ],
