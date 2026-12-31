@@ -7,23 +7,40 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 
 /**
- * AudioControls keeps the system's media button session for what the app
- * plays: the media keys and a headset's buttons reach the player through
- * `onAction`, as if the app's own controls were pressed. It posts no
- * notification and runs no foreground service: nothing shows in the
- * notification shade or over the app while it plays.
+ * AudioControls keeps the system's media session for what the app plays: the
+ * media keys, a headset's buttons, the lock screen and the notification reach
+ * the player through `onAction`, as if the app's own controls were pressed.
+ * While music plays, PlaybackService holds the app in the foreground with a
+ * MediaStyle notification built from what is set here.
  */
 object AudioControls {
-    // onAction is what the media keys and a headset ask: "play"/"pause",
-    // "next", "prev", "seek" (seconds), "mode" or "stop".
+    // onAction is what the media keys, the notification and the lock screen
+    // ask: "play"/"pause", "next", "prev", "seek" (seconds), "mode" or "stop".
     var onAction: ((String, Double) -> Unit)? = null
 
     private var session: MediaSession? = null
-    private var playing = false
+
+    /** Whether the player is playing, as last told to state. */
+    internal var playing = false
+        private set
+    internal var positionMs = 0L
+        private set
+    internal var title = ""
+        private set
+    internal var artist = ""
+        private set
+    internal var album = ""
+        private set
+    internal var art: Bitmap? = null
+        private set
+    internal var durationMs = 0L
+        private set
+
+    internal val mediaSession: MediaSession? get() = session
 
     private fun ensureSession(context: Context) {
         if (session != null) return
-        val s = MediaSession(context, "MySpotifyAudio")
+        val s = MediaSession(context.applicationContext, "MySpotifyAudio")
         s.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS)
         s.setCallback(object : MediaSession.Callback() {
             override fun onPlay() { onAction?.invoke("play", 0.0) }
@@ -37,21 +54,29 @@ object AudioControls {
         session = s
     }
 
-    /** start makes the session that hears the media keys. */
+    /** start makes the session that hears the media keys and prepares notifications. */
     fun start(context: Context) {
         ensureSession(context)
+        PlaybackService.ensureChannel(context)
     }
 
-    /** stop lets the session go. */
+    /** stop lets the session, the notification and the foreground service go. */
     fun stop(context: Context) {
         session?.isActive = false
         session?.release()
         session = null
         playing = false
+        positionMs = 0
+        PlaybackService.stop(context)
     }
 
     /** meta names what plays to the system. */
     fun meta(context: Context, t: String, a: String, al: String, art: Bitmap?, durMs: Long) {
+        title = t
+        artist = a
+        album = al
+        this.art = art
+        durationMs = durMs
         val s = session ?: return
         s.setMetadata(
             MediaMetadata.Builder()
@@ -62,11 +87,13 @@ object AudioControls {
                 .also { if (art != null) it.putBitmap(MediaMetadata.METADATA_KEY_ART, art) }
                 .build(),
         )
+        PlaybackService.refresh(context)
     }
 
     /** state tells the system whether it plays and where it is. */
     fun state(context: Context, isPlaying: Boolean, posMs: Long, notify: Boolean) {
         playing = isPlaying
+        positionMs = posMs
         val s = session ?: return
         val actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
             PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or
@@ -78,6 +105,7 @@ object AudioControls {
                 .setState(st, posMs, if (isPlaying) 1f else 0f)
                 .build(),
         )
+        if (isPlaying) PlaybackService.holdForeground(context) else PlaybackService.refresh(context)
     }
 
     /** forget clears what was shown of the track let go. */

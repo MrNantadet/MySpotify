@@ -4,7 +4,10 @@
     "android": {
       "sources": ["android/*.kt"],
       "class": "AudioPlayerPlugin",
-      "permissions": ["WAKE_LOCK"],
+      "permissions": ["WAKE_LOCK", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK"],
+      "application": [
+        "<service android:name=\"dev.mygo.PlaybackService\" android:exported=\"false\" android:foregroundServiceType=\"mediaPlayback\" />"
+      ],
       "dependencies": [
         "androidx.media3:media3-exoplayer:1.5.1",
         "androidx.media3:media3-exoplayer-hls:1.5.1",

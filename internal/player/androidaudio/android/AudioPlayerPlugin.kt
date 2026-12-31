@@ -1,7 +1,10 @@
 package dev.mygo
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
@@ -48,6 +51,7 @@ class AudioPlayerPlugin : MyGoPlugin {
     private var asked = 0
     private var endSeq = 0
     private var durationMs = 0L
+    private var askedNotes = false
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
@@ -256,11 +260,25 @@ class AudioPlayerPlugin : MyGoPlugin {
         p.prepare()
     }
 
+    // askNotifications has the system ask, once, for the notification the
+    // foreground service shows while playing (Android 13 and later). The
+    // service runs without it, but the notification would be hidden.
+    private fun askNotifications() {
+        if (askedNotes || Build.VERSION.SDK_INT < 33) return
+        val ctx = PluginHost.context
+        if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        askedNotes = true
+        PluginHost.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) {
+            AudioControls.state(PluginHost.context, AudioControls.playing, AudioControls.positionMs, true)
+        }
+    }
+
     private fun play(args: JSONObject) {
         if (args.optInt("gen") != gen) return
         val p = player ?: return
         want = true
         asked = args.optInt("asked", asked)
+        askNotifications()
         p.play()
     }
 
