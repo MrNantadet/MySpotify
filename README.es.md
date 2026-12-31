@@ -1,111 +1,90 @@
-# MySpotify — edición en español
+<div align="center">
 
-**Cliente de Spotify para Windows, macOS y Android**, con la interfaz en español, reproductor nativo y música local.
+<img src="docs/icon.png" width="104" alt="MySpotify">
 
-Spotify convertido en una aplicación de verdad: interfaz nativa, letra que se desplaza, vídeos musicales y pódcast en vídeo. Las cuentas gratuitas reproducen canciones completas y puedes explorar la aplicación antes de iniciar sesión.
+# MySpotify — APK para Android
 
-[English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [Italiano](README.it.md) · **Español**
+**Un reproductor nativo de Spotify para Android, con la interfaz en español, inglés, italiano, japonés, chino simplificado y chino tradicional.**
 
-## Novedades de esta edición
+**English** · [Español](README.es.md) · [Italiano](README.it.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
-- **Interfaz en español**: más de 580 textos traducidos, incluidos los controles y diálogos nativos de MyGo.
-- **Español por defecto**: las instalaciones nuevas y las que seguían el idioma del sistema arrancan en español. Puedes cambiarlo en **Configuración › Apariencia › Idioma** entre Sistema, 简体中文, 繁體中文, English, Español, Italiano y 日本語.
-- **Formato español**: fechas abreviadas (`10 nov`), saludos, números compactos (`12 mil`) y plurales (`1 canción`, `2 canciones`).
-- **Títulos de Spotify en español**: las peticiones envían `Accept-Language: es`, de modo que Spotify devuelve sus secciones y listas oficiales en español. «Canciones que te gustan» también aparece en español.
-- **Idioma del sistema no disponible**: si eliges «Sistema» y tu idioma no está entre los disponibles, la aplicación muestra español en lugar de chino.
-- **Cierre corregido**: pulsar el botón de cerrar (X) ahora cierra la aplicación de verdad. Si prefieres que siga en segundo plano, desactiva «Salir al cerrar la ventana» en Configuración › Ventana. Las configuraciones antiguas se migran automáticamente.
-- **Documentación**: este README y el `README.txt` que acompaña al ejecutable están en español.
-- **Edición Android**: reproductor nativo en la app (Media3/ExoPlayer + Widevine), sin abrir el navegador ni ventanas emergentes; controles en la notificación y en la pantalla de bloqueo; música local desde una carpeta del teléfono; modos de reproducción; barra flotante y pantalla «Reproduciendo» adaptadas al móvil.
+[![Descargar el APK](https://img.shields.io/badge/Descargar-APK%20%C2%B7%2022%2C6%20MB-ef3b45?style=for-the-badge)](MySpotify-0.4.54-android-arm64.apk)
+[![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3a6ea5?style=flat-square)](#requisitos)
+[![arm64](https://img.shields.io/badge/CPU-arm64--v8a-555555?style=flat-square)](#requisitos)
+[![AGPL-3.0](https://img.shields.io/badge/Licencia-AGPL--3.0-c2410c?style=flat-square)](LICENSE)
 
-## Edición Android
+**[⬇ Descargar el APK](MySpotify-0.4.54-android-arm64.apk)** · [Instalar](#instalar) · [Read in English](README.md) · [Código fuente](#código-fuente)
 
-APK para teléfonos y tablets Android **arm64** (Android 8 o posterior), firmado en modo depuración para instalar por tu cuenta.
+</div>
 
-| | |
-|---|---|
-| **Reproductor nativo** | La música suena dentro de la app con Media3/ExoPlayer y Widevine del sistema: no se abre Chrome ni ninguna ventana emergente. Sigue sonando en segundo plano y con la pantalla apagada. |
-| **Notificación y pantalla de bloqueo** | Portada, título, artista, barra de progreso y controles de anterior, reproducir/pausa, siguiente y modo de reproducción. También responde a auriculares y teclas multimedia. |
-| **Música local** | Elige una carpeta del teléfono (selector SAF de Android; solo se pide permiso de lectura y no se copia nada). Lee subcarpetas, muestra duración, separa «Artista - Título» y quita sufijos como «(128 kbps)». No hace falta iniciar sesión para escucharla. |
-| **Modos de reproducción** | Lineal, Aleatorio, Repetir todo y Repetir una canción, con un chip en «Reproduciendo» y «Escenario»: un toque pasa al siguiente modo. |
-| **Interfaz de móvil** | Barra lateral compacta, accesos en dos columnas, encabezados apilados, ajustes adaptados, barra flotante redondeada del reproductor e icono adaptativo. |
-| **Ajustes y datos** | Los ajustes se guardan en el almacenamiento privado de la app; la sesión de Spotify se conserva entre arranques. |
+Este repositorio publica **MySpotify como APK para Android**. Es el mismo reproductor Go + MyGo que la aplicación de escritorio, funcionando de forma nativa en el móvil con un motor de audio dentro de la propia app (Media3/ExoPlayer + Widevine mediante el `MediaDrm` del sistema). La música suena dentro de la aplicación: no se abre ningún navegador, ni WebView, ni ventana emergente para reproducir una canción.
 
-### Instalar el APK
+## Descargar
 
-1. Descarga [`MySpotify-0.4.54-android-arm64.apk`](MySpotify-0.4.54-android-arm64.apk).
-2. Ábrelo en el móvil y permite «Instalar aplicaciones desconocidas» para el explorador de archivos si te lo pide.
-3. O instálalo por ADB desde un ordenador:
+| Archivo | Tamaño | Versión |
+|---|---|---|
+| [`MySpotify-0.4.54-android-arm64.apk`](MySpotify-0.4.54-android-arm64.apk) | 22,6 MB | 0.4.54 |
 
-   ```
-   adb install -r MySpotify-0.4.54-android-arm64.apk
-   ```
-
-   El paquete es `dev.margbug.vinyl`; la actividad de inicio, `dev.margbug.vinyl/dev.mygo.MyGoActivity`.
-
-Las actualizaciones se instalan encima con `adb install -r` (o abriendo el APK nuevo): los ajustes, la carpeta de música local y la sesión se conservan.
-
-## Por qué MySpotify
+<a id="requisitos"></a>
 
 | | |
 |---|---|
-| **Parece software de escritorio** | La interfaz la dibuja [MyGo](https://github.com/egoist/mygo) de forma nativa, no es una página web en un marco: barra lateral, barra del reproductor, pantalla completa de Reproduciendo, escenario de ritmo, teclas multimedia del sistema, atajos globales y temas claro y oscuro. Al cerrar la ventana la música sigue sonando desde la bandeja del sistema. |
-| **Explora sin iniciar sesión** | La búsqueda, la página de inicio, las listas, los álbumes y los artistas están disponibles nada más abrir. Inicia sesión cuando quieras escuchar. |
-| **Canciones completas con cuenta gratuita** | Inicias sesión en la propia página de Spotify. El módulo DRM del componente web del sistema descifra el audio, igual que al escuchar en el navegador, a 128k AAC. |
-| **Letra para casi todo** | Lo que falta en Spotify se obtiene de NetEase Cloud Music y LRCLIB. Las letras sincronizadas tienen prioridad y se exige que el título y la duración coincidan. Activa **Mostrar letra en escritorio** en **Configuración › Letra en escritorio** para ver flotando la línea actual sobre todas las ventanas. |
-| **Vídeos musicales** | Las canciones con vídeo llevan una pequeña etiqueta «MV»: haz clic para reproducirlo o cámbialo desde la barra del reproductor y Reproduciendo. |
-| **Pódcast para oír, ver y leer** | Los pódcast en vídeo muestran su imagen con un clic. La transcripción se desplaza como la letra y se ilumina palabra a palabra; haz clic en una frase para saltar a ella. |
-| **Casi todo lo que tiene Spotify** | Inicio, mezclas diarias, éxitos, categorías, listas, álbumes, artistas, canciones, tu perfil, búsqueda, «Me gusta», seguimiento, guardados, edición de tus listas, reproducir a continuación, cola, radio y escuchado recientemente. |
-| **Tus datos se quedan en tu equipo** | Sin analítica ni rastreo. Solo se conecta a Spotify, Gravatar, NetEase y LRCLIB para letras, Shazam al reconocer una canción y GitHub para comprobar actualizaciones. |
+| Paquete | `dev.margbug.vinyl` |
+| Versión | 0.4.54 (versionCode 454) |
+| CPU | arm64-v8a (móviles y tablets de 64 bits) |
+| Android mínimo | 8.0 Oreo (API 26) |
+| Firma | Clave de depuración, para instalar por tu cuenta (no sirve para Google Play) |
+| Idiomas de la interfaz | Sistema (sigue el idioma del móvil), Español, English, 简体中文, 繁體中文, Italiano, 日本語 — español por defecto (Configuración › Apariencia › Idioma) |
 
-## Primeros pasos (Windows)
+## Instalar
 
-1. Descarga `MySpotify-0.4.54-windows-amd64-es.zip`, descomprímelo en cualquier carpeta y ejecuta `MySpotify.exe`.
-2. La aplicación no está firmada, así que la primera vez Windows puede mostrar «Windows protegió tu PC»: pulsa **Más información › Ejecutar de todas formas**.
-3. Requiere Windows 10 u 11 x64 y el entorno de ejecución [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) (incluido en Windows 11 y presente en la mayoría de equipos con Windows 10).
+### En el móvil (recomendado)
 
-## Iniciar sesión
+1. Abre esta página en el móvil y pulsa **[Descargar el APK](MySpotify-0.4.54-android-arm64.apk)**, o copia el archivo al teléfono por USB.
+2. Abre el archivo descargado: tócalo en la notificación o en la aplicación **Archivos**.
+3. Si Android lo pide, permite **Instalar aplicaciones desconocidas** para el navegador o el explorador de archivos desde el que instalas y pulsa **Instalar**.
+4. Si la instalación se rechaza por un conflicto de firma (hay otra versión con el mismo paquete instalada, como la app oficial de MySpotify), desinstálala primero; perderás sus ajustes.
+5. Abre **MySpotify**. Puedes explorar sin cuenta; inicia sesión en Spotify cuando quieras escuchar su catálogo. La música local funciona sin iniciar sesión.
 
-Haz clic en **Iniciar sesión** e inicia sesión en la página de Spotify que se abre. La sesión se guarda en tu equipo cifrada, así que no tendrás que repetirla cada vez.
+### Por ADB (desde un ordenador)
 
-## Atajos de teclado
-
-| Acción | Teclas (⌘ en lugar de Ctrl en macOS) |
-| --- | --- |
-| Reproducir / pausar | `Espacio` |
-| Anterior / siguiente | `Ctrl+←` / `Ctrl+→` |
-| Me gusta de la canción actual | `Ctrl+D` |
-| Abrir Reproduciendo | `Ctrl+L` |
-| Buscar | `Ctrl+F` |
-| Nueva lista | `Ctrl+N` |
-| Configuración | `Ctrl+,` |
-| Ampliar / reducir zoom | `Ctrl+=` / `Ctrl+-` |
-| Zoom según el tamaño de texto del sistema | `Ctrl+0` |
-| Atrás / adelante | Botones laterales del ratón |
-| Vídeo: pantalla completa / salir | `F` / `Esc` |
-| Vídeo: letra 0,5 s antes / después | `[` / `]` |
-
-En **Configuración › Atajos globales** puedes asignar una combinación a reproducir/pausar, siguiente y anterior para usarla desde cualquier aplicación.
-
-## Dónde se guardan los ajustes y la sesión
-
-| Qué | Windows | macOS |
-| --- | --- | --- |
-| Ajustes, posición de reproducción, historial local, registro | `%APPDATA%\Vinyl` | `~/Library/Application Support/Vinyl` |
-| Inicio de sesión | `%LOCALAPPDATA%\Vinyl\WebView2` | `~/Library/WebKit/dev.margbug.vinyl` |
-| Cookies para renovar la sesión (cifradas) | `%LOCALAPPDATA%\Vinyl\account-cookies` | `~/Library/Application Support/Vinyl/account-cookies` |
-
-Las cookies se cifran con DPAPI ligado al usuario actual en Windows y con una clave del llavero en macOS. Se borran al cerrar sesión o cuando caduca.
-
-## Compilar desde el código fuente
-
-Se necesita Go 1.27.3 o posterior y no hace falta cgo.
+Con [Android platform-tools](https://developer.android.com/tools/releases/platform-tools), la depuración USB activada y el móvil conectado:
 
 ```
-go test ./...
-CGO_ENABLED=0 go build -trimpath -ldflags="-H windowsgui -s -w" -o outputs/MySpotify.exe .
+adb install -r MySpotify-0.4.54-android-arm64.apk
 ```
 
-El APK de Android se compila con la herramienta `mygo` (ya declarada en `go.mod`), JDK 17 y el SDK de Android. El fork de MyGo vive en `third_party/mygo` y se usa mediante `replace` en `go.mod`:
+Para abrirla desde el ordenador:
+
+```
+adb shell am start -n dev.margbug.vinyl/dev.mygo.MyGoActivity
+```
+
+El mismo `adb install -r` actualiza la app conservando los ajustes, la carpeta de música local y la sesión.
+
+## Qué incluye el APK
+
+- **Reproductor nativo, dentro de la app.** Media3/ExoPlayer con Widevine (a través del `MediaDrm` del sistema): sin navegador y sin ventanas emergentes. Un servicio en primer plano mantiene la música en segundo plano y con la pantalla apagada.
+- **Controles en la notificación y en la pantalla de bloqueo.** Portada, título, artista, progreso, anterior / reproducir-pausa / siguiente y modo de reproducción; también responden los auriculares y las teclas multimedia.
+- **Modos de reproducción.** Lineal (orden de la lista), Aleatorio, Repetir todo (toda la cola) y Repetir una canción (la canción actual), en un solo chip dentro de «Reproduciendo».
+- **Música local desde una carpeta del teléfono.** Elige una carpeta con el selector de archivos de Android (Storage Access Framework); lee también las subcarpetas, muestra la duración, separa nombres «Artista - Título» y quita sufijos como «(128 kbps)». Los archivos se reproducen donde están, sin copiarlos: MP3, FLAC, M4A, AAC, OGG, Opus, WAV, WMA, MKA y MP4. No hace falta iniciar sesión.
+- **Seis idiomas de interfaz más Sistema.** Español (por defecto), English, Italiano, 日本語, 简体中文 y 繁體中文. Las fechas, los plurales, los números compactos al estilo español y los títulos de Spotify siguen el idioma elegido; se cambia en Configuración › Apariencia › Idioma.
+- **El reproductor y sus páginas**: inicio, mezclas diarias, éxitos, búsqueda, listas, álbumes, artistas, letra de LRCLIB y NetEase con traducción, vídeos musicales, pódcast, cola, radio y escuchado recientemente.
+- **Interfaz de móvil**: barra lateral compacta, accesos en dos columnas, encabezados apilados, barra flotante redondeada del reproductor, «Reproduciendo» con pestañas y letra animada, icono adaptativo.
+- **Sin analíticas ni rastreo.** Los ajustes, la sesión y la carpeta de música elegida se quedan en el teléfono.
+
+## Código fuente
+
+El código completo de esta compilación está en este repositorio:
+
+| Ruta | Qué es |
+|---|---|
+| `internal/player/androidaudio/` | Motor de audio de Android: `AudioPlayerPlugin.kt` (ExoPlayer + Widevine), `AudioControls.kt` (notificación, MediaSession, servicio en primer plano), `LocalMusic.kt` (selector SAF y listado de la carpeta), y los enlaces Go `androidaudio.go` |
+| `internal/app/` | Interfaz y páginas; `ui_local.go` (música local), `ui_mode.go` (modos de reproducción), `language.go` (opción de español y formatos) |
+| `internal/l10n/es.json` | Catálogo en español (junto a los otros cinco idiomas) |
+| `third_party/mygo/` | Fork de [MyGo](https://github.com/egoist/mygo) usado mediante la directiva `replace` de `go.mod` |
+
+Compilar el APK (Go 1.27.3 o posterior, JDK 17 y el SDK de Android):
 
 ```
 set ANDROID_HOME=C:\Android
@@ -113,16 +92,20 @@ set JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot
 go tool mygo build -platform android/arm64
 ```
 
-El APK queda en `build.noindex/android/vinyl-0.4.54.apk` (renómbralo a `MySpotify-0.4.54-android-arm64.apk` si quieres distribuir esa copia).
+El APK queda en `build.noindex/android/vinyl-0.4.54.apk` (renómbralo a `MySpotify-0.4.54-android-arm64.apk` si quieres distribuir esa copia). Tests: `go test ./internal/...`. La guía en inglés está en [README.md](README.md). El proyecto también compila la edición de escritorio (Windows y macOS) a partir del mismo código Go/MyGo; la documentación original de escritorio está en [margbug01/MySpotify](https://github.com/margbug01/MySpotify).
 
-La guía de desarrollo completa está en [DEVELOPMENT.en.md](DEVELOPMENT.en.md).
+## Notas y descargo de responsabilidad
+
+- MySpotify es un proyecto personal. No tiene relación con Spotify ni está respaldado por Spotify.
+- Usa las interfaces internas del reproductor web de Spotify en lugar de una API pública, y Spotify puede cambiarlas en cualquier momento. Usarlo así probablemente vaya contra sus términos de uso y podría hacer que restrinjan tu cuenta. Úsalo solo con tu propia cuenta y bajo tu responsabilidad.
+- Para reproducir el catálogo de Spotify hace falta una cuenta de Spotify; el APK está firmado con una clave de depuración y está pensado para instalarlo por tu cuenta, no para Google Play.
+- La música local funciona sin Spotify; solo el catálogo de Spotify, las letras y los vídeos necesitan conexión.
 
 ## Créditos y licencia
 
-- La interfaz procede de [egoist/mygo-cloudmusic](https://github.com/egoist/mygo-cloudmusic), con datos y reproducción de Spotify.
-- [MyGo](https://github.com/egoist/mygo), un marco de interfaz nativo para Go.
-- [hls.js](https://github.com/video-dev/hls.js) (Apache-2.0) en `internal/player/web/hls.min.js`.
-- Letras de [LRCLIB](https://lrclib.net/) y NetEase Cloud Music.
-- Traducción al español añadida en esta edición.
+- Proyecto original: [margbug01/MySpotify](https://github.com/margbug01/MySpotify).
+- [MyGo](https://github.com/egoist/mygo), framework de interfaz nativa para Go; [Media3 / ExoPlayer](https://github.com/androidx/media) para la reproducción en Android.
+- Letras de [LRCLIB](https://lrclib.net/) y NetEase Cloud Music; [hls.js](https://github.com/video-dev/hls.js) (Apache-2.0) en `internal/player/web/hls.min.js`.
+- Traducción al español y edición Android añadidas en este repositorio.
 
-Licencia [AGPL-3.0](LICENSE), siguiendo el proyecto original. Spotify es una marca registrada de Spotify AB; el nombre MySpotify solo indica qué reproduce y no implica relación con Spotify. Proyecto original: <https://github.com/margbug01/MySpotify>.
+Licencia [AGPL-3.0](LICENSE), siguiendo el proyecto original. Spotify es una marca registrada de Spotify AB; el nombre MySpotify solo indica qué reproduce y no implica relación con Spotify.
