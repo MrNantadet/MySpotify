@@ -4,7 +4,9 @@
 
 # MySpotify — Android APK
 
-**A native Spotify player for Android, with the interface in Spanish.**
+**A native Spotify player for Android, with the interface in Spanish, English, Italian, Japanese, Simplified Chinese and Traditional Chinese.**
+
+**English** · [Español](README.es.md) · [Italiano](README.it.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
 [![Download the APK](https://img.shields.io/badge/Download-APK%20%C2%B7%2022.6%20MB-ef3b45?style=for-the-badge)](MySpotify-0.4.54-android-arm64.apk)
 [![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3a6ea5?style=flat-square)](#requirements)
@@ -32,7 +34,7 @@ This repository publishes **MySpotify as an Android APK**. It is the same Go + M
 | CPU | arm64-v8a (64-bit phones and tablets) |
 | Minimum Android | 8.0 Oreo (API 26) |
 | Signing | Debug key, for sideloading (not for Google Play) |
-| Interface languages | Español, English, 简体中文, 繁體中文, Italiano, 日本語 (Spanish by default) |
+| Interface languages | Sistema (follows the phone), Español, English, 简体中文, 繁體中文, Italiano, 日本語 — Spanish by default (Settings › Appearance › Language) |
 
 ## Install
 
@@ -66,7 +68,7 @@ The same `adb install -r` updates the app in place, keeping settings, the local 
 - **Notification and lock screen controls.** Cover, title, artist, progress, previous / play-pause / next and playback mode; headphones and media keys work too.
 - **Playback modes.** Lineal (list order), Aleatorio (shuffle), Repetir todo (repeat the queue) and Repetir una canción (repeat the current song), in one chip inside Now Playing.
 - **Local music from a folder of the phone.** Pick a folder with Android's file picker (Storage Access Framework); subfolders are read too, durations are shown, `Artist - Title` names are split and bitrate suffixes such as `(128 kbps)` are dropped. Files play from where they are, without copying them: MP3, FLAC, M4A, AAC, OGG, Opus, WAV, WMA, MKA and MP4. No sign-in is needed for local music.
-- **Spanish interface** (and English, Simplified and Traditional Chinese, Italian, Japanese): dates, plural forms and Spotify's headings follow the chosen language.
+- **Six interface languages plus System**: Español (default), English, Italiano, 日本語, 简体中文 and 繁體中文. Dates, plural forms, Spanish-style compact numbers and Spotify's headings follow the chosen language; change it at any time in Settings › Appearance › Language.
 - **The player and its pages**: home, daily mixes, charts, search, playlists, albums, artists, lyrics from LRCLIB and NetEase with translation, music videos, podcasts, queue, radio, recently played.
 - **Phone layout**: compact sidebar, two-column shortcuts, stacked headers, a floating rounded player bar, Now Playing with tabs and animated lyrics, adaptive icon.
 - **No analytics or tracking.** Settings, session and the picked music folder stay on the phone.
