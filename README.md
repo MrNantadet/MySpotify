@@ -2,258 +2,108 @@
 
 <img src="docs/icon.png" width="104" alt="MySpotify">
 
-# MySpotify
+# MySpotify — Android APK
 
-**Spotify, in a real desktop app**
+**A native Spotify player for Android, with the interface in Spanish.**
 
-A native interface, lyrics that scroll, music videos and video podcasts. Free accounts play whole songs, and you can look around before signing in.
+[![Download the APK](https://img.shields.io/badge/Download-APK%20%C2%B7%2022.6%20MB-ef3b45?style=for-the-badge)](MySpotify-0.4.54-android-arm64.apk)
+[![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3a6ea5?style=flat-square)](#requirements)
+[![arm64](https://img.shields.io/badge/CPU-arm64--v8a-555555?style=flat-square)](#requirements)
+[![AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-c2410c?style=flat-square)](LICENSE)
 
-**English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [Italiano](README.it.md) · [Español](README.es.md)
-
-[![Test](https://github.com/margbug01/MySpotify/actions/workflows/test.yml/badge.svg)](https://github.com/margbug01/MySpotify/actions/workflows/test.yml) [![Latest release](https://img.shields.io/github/v/release/margbug01/MySpotify?style=flat-square&label=latest&color=ef3b45)](https://github.com/margbug01/MySpotify/releases/latest) ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-3a6ea5?style=flat-square) ![macOS Apple silicon](https://img.shields.io/badge/macOS-Apple%20silicon-555555?style=flat-square) ![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-c2410c?style=flat-square)
-
-**[Download the latest release](https://github.com/margbug01/MySpotify/releases/latest)** · [Website](https://margbug01.github.io/MySpotify/en.html) · [Install](#get-started) · [FAQ](#faq)
-
-<img src="docs/screenshots/en/hero.webp" width="860" alt="The home page, in light and dark themes">
+**[⬇ Download the APK](MySpotify-0.4.54-android-arm64.apk)** · [Instalar (español)](README.es.md#edición-android) · [Leer en español](README.es.md) · [Source code](#source-code)
 
 </div>
 
-Experimental Linux `.deb` / `.tar.gz` builds are available. On amd64, Qt WebEngine is the default backend and shares one engine for sign-in and playback; existing-session migration, renewal after restart, and 75 seconds of actual music playback have passed under WSLg without launching Chrome. A separate Qt runtime and the Widevine component from official Chrome are required. Linux is not yet a stable supported platform. See the [installation steps, memory measurements and limitations](LINUX.md#qt-webengine-后端2026-11-10) (Chinese).
+This repository publishes **MySpotify as an Android APK**. It is the same Go + MyGo player as the desktop app, running natively on the phone with an in-process audio backend (Media3/ExoPlayer + Widevine through the system's `MediaDrm`). Music plays inside the app: no browser, no WebView and no pop-up window opens to play a song.
 
-> [!IMPORTANT]
-> MySpotify is a personal project. It has no connection to Spotify and isn't endorsed by it. It uses the internal interfaces of Spotify's web player rather than a public API, and Spotify can change them at any time. Using Spotify this way likely goes against its terms of use and could get your account restricted. Use only your own account, at your own risk. See [Risks and limits](#risks-and-limits).
+## Download
 
-> [!NOTE]
-> From v0.4.17, the interface supports Simplified Chinese and English, from v0.4.23 Italian, and from v0.4.45 Traditional Chinese and Japanese. This edition adds Spanish and makes it the default. Choose System, 简体中文, 繁體中文, English, Español, Italiano or 日本語 under Settings → Appearance → Language; the choice is saved and applies immediately. Song titles, artist names and lyrics keep their original content, except that Chinese lyrics and translations show in traditional characters when the interface is in Traditional Chinese.
+| File | Size | Version |
+|---|---|---|
+| [`MySpotify-0.4.54-android-arm64.apk`](MySpotify-0.4.54-android-arm64.apk) | 22.6 MB | 0.4.54 |
 
-## Why use it
+<a id="requirements"></a>
 
 | | |
-| --- | --- |
-| **Feels like desktop software** | The interface is drawn natively by [MyGo](https://github.com/egoist/mygo), not a web page in a frame: a sidebar, player bar, full-screen Now Playing, a rhythm stage, system media keys, global shortcuts, light and dark themes. Closing the window keeps the music going from the tray. About 190 MB in use while browsing, plus a decryption process of about 60 MB while playing. |
-| **Look around without signing in** | Search, the home page, playlists, albums and artists are there the moment it opens: like the web player, MySpotify gets itself a guest identity, with content a second or two after a cold start. Sign in when you want to listen. |
-| **Whole songs on a free account** | You sign in on Spotify's own page. The DRM module built into your system's web component decrypts the audio, the same path as listening in a browser, at 128k AAC: WebView2's Widevine on Windows, WebKit's FairPlay on macOS. |
-| **Lyrics for nearly everything, and they scroll** | What Spotify lacks comes from NetEase Cloud Music and LRCLIB. Timed lyrics win, and the title and length must match, so another version never slips in. Foreign-language songs show a line of Chinese translation under each line when one exists. Turn on Show desktop lyrics under Settings › Desktop lyrics to float the current line above other windows on Mac, Windows and Linux. Words light up in the cover color. Lock the window to let clicks pass through. The same settings let you adjust font size and color, choose between a translation and the next line, and show the player bar button, which is hidden by default. |
-| **Music videos, too** | Songs with a video wear a small "MV" tag: click it to play, or switch from the player bar and Now Playing at any time. Watch in place of the cover, filling the window or full screen, with the current lyric below. If the lyrics are off, `[` / `]` shift them 0.5 s at a time, remembered per song. |
-| **Podcasts to hear, watch and read along** | Video podcasts show their picture with one click. The transcript scrolls like lyrics, lighting up word by word, and clicking a sentence jumps to it. |
-| **Most of what Spotify has is here** | Home, daily mixes, charts, all categories, playlists and albums, artist and song pages, your profile, search, likes, follows, saves, editing your own playlists, play next and the queue, radio, recently played. Playlists added on the web or your phone sync over by themselves. |
-| **Hand off between phone and computer (experimental)** | Your computer appears in the device list of Spotify on your phone: tap it and the music moves over. While the phone plays, the computer can see it and control it. [Details](#hand-off-between-phone-and-computer-experimental) |
-| **Errors don't leave it stuck** | An expired license gets a new identity and a retry. When rate limited, it waits as long as Spotify asks and resumes where it was. When the network drops, it picks up once the network is back. When an update to the web player retires an old query, MySpotify finds the new one in the live scripts by itself. |
-| **No downloading a song twice** | Songs you've played stay on your computer as the encrypted segments they arrived in, so they start faster and use no data. Choose the limit in settings, or clear them all. |
-| **Your data stays on your computer** | No analytics or tracking. It connects only to Spotify, Gravatar (for your account email's avatar), NetEase and LRCLIB for lyrics (they receive just the title, artist, album and length), Shazam when you identify a song on Windows (it receives just the audio fingerprint, no account), and GitHub to check for updates. [Where data is kept](#where-are-settings-and-the-sign-in-kept) |
+|---|---|
+| Package | `dev.margbug.vinyl` |
+| Version | 0.4.54 (versionCode 454) |
+| CPU | arm64-v8a (64-bit phones and tablets) |
+| Minimum Android | 8.0 Oreo (API 26) |
+| Signing | Debug key, for sideloading (not for Google Play) |
+| Interface languages | Español, English, 简体中文, 繁體中文, Italiano, 日本語 (Spanish by default) |
 
-## Screenshots
+## Install
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/en/playing.webp" alt="Now Playing with lyrics"></td>
-    <td width="50%"><img src="docs/screenshots/en/artist.webp" alt="An artist page"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/en/search.webp" alt="Search"></td>
-    <td><img src="docs/screenshots/en/browse.webp" alt="Browse all"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/en/podcast.webp" alt="A podcast"></td>
-    <td><img src="docs/screenshots/en/track.webp" alt="A song's page"></td>
-  </tr>
-</table>
+### On the phone (recommended)
 
-<details>
-<summary>More screenshots</summary>
+1. Open this page on the phone and tap **[Download the APK](MySpotify-0.4.54-android-arm64.apk)**, or copy the file to the phone by USB.
+2. Open the downloaded file: tap it in the notification or in the **Files** app.
+3. If Android asks, allow **Install unknown apps** for the browser or file manager you are installing from, then tap **Install**.
+4. If the installation is refused because of a signature conflict (another build with the same package installed, such as an official MySpotify), uninstall that app first; you will lose its settings.
+5. Open **MySpotify**. You can browse without an account; sign in to Spotify when you want to play the Spotify catalogue. Local music works without signing in.
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/en/album.webp" alt="An album"></td>
-    <td width="50%"><img src="docs/screenshots/en/category.webp" alt="A category page"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/en/profile.webp" alt="A profile page"></td>
-    <td></td>
-  </tr>
-</table>
+### With ADB (from a computer)
 
-</details>
+With [Android platform-tools](https://developer.android.com/tools/releases/platform-tools), USB debugging enabled and the phone connected:
 
-## Get started
-
-### Windows
-
-1. Download `MySpotify-<version>-windows-amd64.zip` from [Releases](https://github.com/margbug01/MySpotify/releases/latest), unzip it anywhere and double-click `MySpotify.exe`.
-2. The exe isn't code-signed, so "Windows protected your PC" may appear the first time: click More info › Run anyway. If you'd rather check, compare the sha256 in the release, or [build it yourself](DEVELOPMENT.en.md#build-from-source).
-3. It needs Windows 10 or 11 and the [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (included in Windows 11, and already on most Windows 10 machines).
-
-Updating: from 0.4.0 on, click 更新并重启 (Update and restart) under 设置 › 关于 (Settings › About); the bottom left of the sidebar tells you when there's a new version. Coming from 0.3.0 or earlier takes one manual update: right-click the tray icon, quit MySpotify, overwrite the old files with the new ones and open it again. Settings and your sign-in aren't kept beside the exe, so nothing is lost.
-
-### macOS (Apple silicon / Intel)
-
-1. For Apple silicon, download `MySpotify-<version>-macos-arm64.dmg`; for Intel, download `MySpotify-<version>-macos-amd64.dmg` (experimental). Open it and drag MySpotify to Applications.
-2. The app isn't notarized by Apple, so the first launch is blocked: go to System Settings › Privacy & Security and click Open Anyway at the bottom. Or run `xattr -dr com.apple.quarantine /Applications/MySpotify.app` in Terminal and open it.
-
-The Intel build has passed cross-compilation and package checks. Sign-in, music / MV playback and in-app updates still need testing on a physical Intel Mac. Please report your Mac model, macOS version and error log in [#15](https://github.com/margbug01/MySpotify/issues/15) if anything fails.
-
-Updating: from 0.4.0 on, click 更新并重启 (Update and restart) under 设置 › 关于 (Settings › About), or use the MySpotify menu's 检查更新… (Check for Updates). The app must be somewhere writable such as Applications; one opened from inside the dmg can't update itself. Coming from 0.3.0 takes one manual update: quit the old version and overwrite it in Applications with the new one. Settings and your sign-in aren't kept in the app, so nothing is lost.
-
-### Sign in
-
-On both: click 登录 Spotify (Sign in) and sign in on the Spotify page that opens. The sign-in stays on your computer, so you won't need to do it again next time.
-
-### Shortcuts
-
-| Action | Keys (⌘ instead of Ctrl on macOS) |
-| --- | --- |
-| Play / pause | `Space` |
-| Previous / next | `Ctrl+←` / `Ctrl+→` |
-| Like the song playing | `Ctrl+D` |
-| Open Now Playing | `Ctrl+L` |
-| Search | `Ctrl+F` |
-| New playlist | `Ctrl+N` |
-| Settings | `Ctrl+,` |
-| Zoom in / out | `Ctrl+=` / `Ctrl+-` |
-| Zoom as the system sets text size | `Ctrl+0` (`⌥⌘0` on macOS) |
-| Forward / back | Mouse side buttons |
-| Video: full screen / step back out | `F` / `Esc` |
-| Video: lyrics 0.5 s earlier / later | `[` / `]` |
-
-Under 设置 › 全局快捷键 (Settings › Global shortcuts) you can also give play/pause, next and previous a key combination each that works from any app.
-
-### Read what plays with AppleScript (macOS)
-
-Scripts can read, not change, what plays, much as they read Music:
-
-```applescript
-tell application "MySpotify"
-	set {state, pos, rate, t} to {player state, player position, player rate, current track}
-end tell
-if t is not missing value then return name of t & " - " & artist of t & " (" & kind of t & ")"
+```
+adb install -r MySpotify-0.4.54-android-arm64.apk
 ```
 
-- `player state`: `playing` or `paused`, `stopped` while nothing is loaded
-- `player position`: where it is, in seconds; `player rate`: how fast it plays, an episode at the speed chosen for podcasts, a song at 1
-- `current track`: a record of `id` (the Spotify URI, as `spotify:track:…`), `name`, `artist`, `album`, `duration` (seconds) and `kind` (`song` or `episode`). While nothing is loaded it is `missing value`, as `player position` is. Being a record, not an object, one field is `name of (get current track)`, or as above, taken from a variable
+To launch it from the computer:
 
-The first time another app (Script Editor, `osascript` in Terminal) asks, macOS asks whether to let it control MySpotify: allow it.
+```
+adb shell am start -n dev.margbug.vinyl/dev.mygo.MyGoActivity
+```
 
-## Hand off between phone and computer (experimental)
+The same `adb install -r` updates the app in place, keeping settings, the local music folder and the session.
 
-- **Move playback to the computer**: choose "MySpotify · your computer's name" in the device list of Spotify on your phone or the web. The computer's queue is the same one the phone shows, and clicking a song in it jumps there in the original playlist (Spotify occasionally refuses this, see below).
-- **Control the phone from the computer**: 设备 (Devices), beside the volume at the bottom, lists the phones, web players and this computer online on your account. While another device plays, the computer shows its song and progress, and play/pause, previous/next, seeking, volume, shuffle and repeat all go to that device.
-- **Google Cast speakers**: Google Cast and Nest speakers on the same network (multi-room groups too) also show under 设备 (Devices), even when Spotify isn't open on them; clicking one wakes it and moves playback there. The first time you open Devices, macOS asks whether the app may use the local network; allow it.
-- Transferring playback stops local audio. The computer stays a remote even after a long pause. If you press Play during a reconnect, a message asks you to wait and playback stays on the other device. A song already playing on this computer can keep playing through a brief disconnect.
+## What is in the APK
 
-This part is still experimental. Registering and handing off work in testing on a free account; staying connected for a long time and every combination of devices haven't been fully tested. Now and then it may say Spotify didn't accept an action. Spotify's reason goes into the log, `vinyl.log` (search for `connect:`), and that line is welcome in an issue.
+- **Native playback, in the app.** Media3/ExoPlayer with Widevine (through the system's `MediaDrm`): no browser and no pop-up window. A foreground service keeps the music playing in the background and with the screen off.
+- **Notification and lock screen controls.** Cover, title, artist, progress, previous / play-pause / next and playback mode; headphones and media keys work too.
+- **Playback modes.** Lineal (list order), Aleatorio (shuffle), Repetir todo (repeat the queue) and Repetir una canción (repeat the current song), in one chip inside Now Playing.
+- **Local music from a folder of the phone.** Pick a folder with Android's file picker (Storage Access Framework); subfolders are read too, durations are shown, `Artist - Title` names are split and bitrate suffixes such as `(128 kbps)` are dropped. Files play from where they are, without copying them: MP3, FLAC, M4A, AAC, OGG, Opus, WAV, WMA, MKA and MP4. No sign-in is needed for local music.
+- **Spanish interface** (and English, Simplified and Traditional Chinese, Italian, Japanese): dates, plural forms and Spotify's headings follow the chosen language.
+- **The player and its pages**: home, daily mixes, charts, search, playlists, albums, artists, lyrics from LRCLIB and NetEase with translation, music videos, podcasts, queue, radio, recently played.
+- **Phone layout**: compact sidebar, two-column shortcuts, stacked headers, a floating rounded player bar, Now Playing with tabs and animated lyrics, adaptive icon.
+- **No analytics or tracking.** Settings, session and the picked music folder stay on the phone.
 
-## Risks and limits
+## Source code
 
-- **It isn't an official client.** Data comes through the web player's Pathfinder GraphQL and spclient interfaces, none of them publicly documented. When Spotify changes them, MySpotify breaks.
-- **The guest identity.** When you aren't signed in, MySpotify gets an anonymous identity the same way the web player does, and sees only what Spotify shows everyone. Listening still needs your own account.
-- **The terms.** Spotify's terms of use don't allow third-party programs to access its service. Using MySpotify could get your account restricted or banned. Use only your own account, and nothing commercial.
-- **Ads.** The web player's free tier plays ads; MySpotify doesn't. Spotify likely won't like that. If you mind, use the official client or subscribe to Premium.
-- **It doesn't touch the keys.** MySpotify doesn't crack DRM: decryption happens inside WebView2's Widevine or WebKit's FairPlay module, and the program gets neither the keys nor the decrypted audio and video (which is why a music video is black in screenshots and recordings on macOS). It reads only the encryption scheme and key ID stated in the file header, to explain in the log why a song won't play. The cache holds the encrypted segments the CDN sent, and every play still asks Spotify for a license, so it can't work offline.
-- **Where lyrics come from.** The NetEase interface used to fill in lyrics isn't publicly documented, rate limits frequent searches and could change any day. It and LRCLIB receive only the title, artist, album and length.
-- **Don't start songs too often.** The license interface is rate limited per device. Starting playback repeatedly in a short time (say, a dozen times in half an hour) gets you a 429 for a while.
+The full source of this build is in this repository:
 
-## What it can't do
+| Path | What it is |
+|---|---|
+| `internal/player/androidaudio/` | Android audio backend: `AudioPlayerPlugin.kt` (ExoPlayer + Widevine), `AudioControls.kt` (notification, MediaSession, foreground service), `LocalMusic.kt` (SAF folder picker and listing), and the Go bindings `androidaudio.go` |
+| `internal/app/` | UI and pages; `ui_local.go` (local music), `ui_mode.go` (playback modes), `language.go` (Spanish option and formats) |
+| `internal/l10n/es.json` | Spanish catalogue (with the other five languages next to it) |
+| `third_party/mygo/` | Fork of [MyGo](https://github.com/egoist/mygo) used through the `replace` directive in `go.mod` |
 
-| Feature | Why |
-| --- | --- |
-| Lossless audio | Only in the official desktop and phone apps. 256k is for Premium accounts: turn on High quality (256k) under Settings › Audio quality. A free account's license request for 256k is refused (403), and that song plays at 128k instead |
-| Word-by-word lyrics | Spotify gives the web player timing per line only; NetEase's word-by-word lyrics aren't hooked up yet |
-| Offline downloads | Needs Premium and the official client |
-| Jam, DJ | Needs Premium or the phone app |
-| Some podcasts on macOS | Shows hosted by Spotify with Widevine-encrypted audio only can't be decrypted by FairPlay; video podcasts and shows with an original audio address all play |
-| Chinese translation of podcast transcripts | Transcripts come only in the original language and a few foreign translations from Spotify, without Chinese |
-| Spectrum | The audio is inside the decryption module, out of reach; the little bars during playback are an animation worked out from the position |
-| Intel Macs, Linux | Experimental installers, not yet stable support; Intel needs physical hardware testing, and Linux has separate [installation instructions](LINUX.md) |
-| Exact alignment of videos and lyrics | Spotify doesn't say how far a video and the original are apart, so it's estimated from their lengths; adjust with `[` / `]` when it's off |
-| Friend activity, local files, Blend | Not built yet |
+Build the APK (Go 1.27.3 or later, JDK 17 and the Android SDK):
 
-## FAQ
+```
+set ANDROID_HOME=C:\Android
+set JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot
+go tool mygo build -platform android/arm64
+```
 
-<details>
-<summary>Why does a song say it can't be played right now?</summary>
+The APK is written to `build.noindex/android/vinyl-0.4.54.apk` (rename it to `MySpotify-0.4.54-android-arm64.apk` to distribute that copy). Tests: `go test ./internal/...`. The Spanish guide, including the desktop edition and how to build it, is in [README.es.md](README.es.md).
 
-It isn't available in your region, or Spotify refused the license (403). If the web player can't play it either, it's a licensing matter. The log `vinyl.log` (`%APPDATA%\Vinyl` on Windows, `~/Library/Application Support/Vinyl` on macOS) gives the exact reason.
-</details>
+## Notes and disclaimer
 
-<details>
-<summary>The player bar says Spotify is rate limiting. What do I do?</summary>
+- MySpotify is a personal project. It has no connection to Spotify and is not endorsed by it.
+- It uses the internal interfaces of Spotify's web player rather than a public API, and Spotify can change them at any time. Using Spotify this way likely goes against its terms of use and could get your account restricted. Use only your own account, at your own risk.
+- Playing the Spotify catalogue needs a Spotify account; the APK is signed with a debug key and is meant for sideloading, not for Google Play.
+- The app keeps playing local music without Spotify; only the Spotify catalogue, lyrics and videos need the network.
 
-Nothing. MySpotify waits as long as Spotify asks, then resumes where it was. The limit applies to MySpotify as a device, so the web player in your browser isn't affected.
-</details>
+## Credits and license
 
-<details>
-<summary>Why are there no lyrics for this song, or why don't they scroll?</summary>
+- Original project: [margbug01/MySpotify](https://github.com/margbug01/MySpotify).
+- [MyGo](https://github.com/egoist/mygo), a native UI framework for Go; [Media3 / ExoPlayer](https://github.com/androidx/media) for Android playback.
+- Lyrics from [LRCLIB](https://lrclib.net/) and NetEase Cloud Music; [hls.js](https://github.com/video-dev/hls.js) (Apache-2.0) in `internal/player/web/hls.min.js`.
+- Spanish translation and the Android edition added in this repository.
 
-Spotify, NetEase and LRCLIB all lack them, or have only plain text without timing (shown still, with no scrolling or clicking a line to seek). Covers and live versions are used only when the length matches: better none than another version's. When a lyrics site is busy it asks again after 3 and 10 seconds, showing gray loading bars meanwhile.
-</details>
-
-<details>
-<summary>Why is the daily mix page empty?</summary>
-
-A new account has to listen for a while before Spotify makes a Daily Mix. Until then this page has nothing on it.
-</details>
-
-<details>
-<summary>If songs are cached, why does it still need the network?</summary>
-
-The cache holds encrypted audio, and decrypting it needs a license Spotify issues on the spot. The cache saves data and buffering.
-</details>
-
-<details>
-<summary>How do I set a proxy?</summary>
-
-It follows the system proxy by default: Settings › Network & Internet › Proxy on Windows, System Settings › Network › Details › Proxies on macOS, with the `HTTPS_PROXY` environment variable taking priority. You can also enter `127.0.0.1:7890`, `http://…`, `https://…` or `socks5://…` under Settings › Network › Proxy in MySpotify.
-</details>
-
-<details>
-<summary>Why is a music video black in screenshots and recordings on macOS?</summary>
-
-Videos are encrypted with FairPlay, and macOS doesn't give any screenshot or recording software the picture of encrypted video, just as with Apple TV+ in Safari. The interface and lyrics capture as usual.
-</details>
-
-<details>
-<summary>How do I sign out or switch accounts?</summary>
-
-Click your avatar at the bottom left and sign out. That clears Spotify's sign-in from the WebView.
-</details>
-
-<details>
-<summary>Why does music keep playing after I close the window, and how do I quit?</summary>
-
-Closing the window only sends it to the tray, and the music plays on. Click the tray icon or open MySpotify again to bring it back. To quit, right-click the tray icon and choose Quit MySpotify.
-</details>
-
-### Where are settings and the sign-in kept?
-
-| What | Windows | macOS |
-| --- | --- | --- |
-| Settings, playback position, local history, log | `%APPDATA%\Vinyl` | `~/Library/Application Support/Vinyl` |
-| Sign-in | `%LOCALAPPDATA%\Vinyl\WebView2` | `~/Library/WebKit/dev.margbug.vinyl` |
-| Cookies for renewing the session (encrypted) | `%LOCALAPPDATA%\Vinyl\account-cookies` | `~/Library/Application Support/Vinyl/account-cookies` |
-
-The cookies are encrypted: with DPAPI tied to the current user on Windows, with a key in the login keychain on macOS, so copying the file alone won't open it. They're deleted when you sign out or the sign-in expires. The folders are called Vinyl after the project's original name, left alone in the rename so nobody got signed out.
-
-## Contributing
-
-How it works, building from source, releases and debugging are all in the **[development guide](DEVELOPMENT.en.md)**.
-
-## Acknowledgments
-
-- The interface comes from [egoist/mygo-cloudmusic](https://github.com/egoist/mygo-cloudmusic), a NetEase Cloud Music client, with the data and playback replaced by Spotify's. The repository keeps the upstream history, so `git merge upstream/main` brings in the author's interface updates.
-- [MyGo](https://github.com/egoist/mygo): a native UI framework for Go.
-- [hls.js](https://github.com/video-dev/hls.js) (Apache-2.0), in `internal/player/web/hls.min.js`.
-- [Flutify](https://github.com/is-hp-is-mad/Flutify): the reference for the structure of the Connect protocol.
-- Lyrics from [LRCLIB](https://lrclib.net/) and NetEase Cloud Music.
-
-## Links
-
-- [LINUX DO](https://linux.do/): a sincere, friendly, united and professional community for quality open source and geeks
-
-## More apps
-
-MyGo apps by the same author: [Mami](https://github.com/margbug01/mami) · [MyShoes](https://github.com/margbug01/ShoesGUI) · [Candle](https://github.com/margbug01/Candle)
-
-## License
-
-[AGPL-3.0](LICENSE), following upstream. [`licenses/`](licenses) holds the licenses of the third-party code compiled into the program, shipped with it (beside the exe on Windows, in the app's Resources on macOS). The icon is MySpotify's own (`tools/icons.py`, "the turning record": a vinyl disc whose three grooves catch the light). Spotify is a trademark of Spotify AB; the name MySpotify only says what it plays, and covers and photos in the screenshots belong to their respective owners.
+License [AGPL-3.0](LICENSE), following the original project. Spotify is a trademark of Spotify AB; the name MySpotify only says what it plays and implies no relationship with Spotify.
