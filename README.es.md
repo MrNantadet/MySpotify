@@ -64,7 +64,7 @@ El mismo `adb install -r` actualiza la app conservando los ajustes, la carpeta d
 
 ## Qué incluye el APK
 
-- **Reproductor nativo, dentro de la app.** Media3/ExoPlayer con Widevine (a través del `MediaDrm` del sistema): sin navegador y sin ventanas emergentes. Un servicio en primer plano mantiene la música en segundo plano y con la pantalla apagada.
+- **Reproductor nativo, dentro de la app.** Media3/ExoPlayer con Widevine (a través del `MediaDrm` del sistema): sin navegador y sin ventanas emergentes. Mientras suena música, un servicio en primer plano la mantiene en segundo plano y con la pantalla apagada; al pausar o si no se reproduce, el servicio se detiene y la notificación desaparece, así Android puede cerrar la app como cualquier otra.
 - **Controles en la notificación y en la pantalla de bloqueo.** Portada, título, artista, progreso, anterior / reproducir-pausa / siguiente y modo de reproducción; también responden los auriculares y las teclas multimedia.
 - **Modos de reproducción.** Lineal (orden de la lista), Aleatorio, Repetir todo (toda la cola) y Repetir una canción (la canción actual), en un solo chip dentro de «Reproduciendo».
 - **Música local desde una carpeta del teléfono.** Elige una carpeta con el selector de archivos de Android (Storage Access Framework); lee también las subcarpetas, muestra la duración, separa nombres «Artista - Título» y quita sufijos como «(128 kbps)». Los archivos se reproducen donde están, sin copiarlos: MP3, FLAC, M4A, AAC, OGG, Opus, WAV, WMA, MKA y MP4. No hace falta iniciar sesión.
@@ -79,7 +79,7 @@ El código completo de esta compilación está en este repositorio:
 
 | Ruta | Qué es |
 |---|---|
-| `internal/player/androidaudio/` | Motor de audio de Android: `AudioPlayerPlugin.kt` (ExoPlayer + Widevine), `AudioControls.kt` (notificación, MediaSession, servicio en primer plano), `LocalMusic.kt` (selector SAF y listado de la carpeta), y los enlaces Go `androidaudio.go` |
+| `internal/player/androidaudio/` | Motor de audio de Android: `AudioPlayerPlugin.kt` (ExoPlayer + Widevine), `AudioControls.kt` (MediaSession, metadatos y estado), `PlaybackService.kt` (servicio en primer plano y notificación MediaStyle), `LocalMusic.kt` (selector SAF y listado de la carpeta), y los enlaces Go `androidaudio.go` |
 | `internal/app/` | Interfaz y páginas; `ui_local.go` (música local), `ui_mode.go` (modos de reproducción), `language.go` (opción de español y formatos) |
 | `internal/l10n/es.json` | Catálogo en español (junto a los otros cinco idiomas) |
 | `third_party/mygo/` | Fork de [MyGo](https://github.com/egoist/mygo) usado mediante la directiva `replace` de `go.mod` |

@@ -64,7 +64,7 @@ The same `adb install -r` updates the app in place, keeping settings, the local 
 
 ## What is in the APK
 
-- **Native playback, in the app.** Media3/ExoPlayer with Widevine (through the system's `MediaDrm`): no browser and no pop-up window. A foreground service keeps the music playing in the background and with the screen off.
+- **Native playback, in the app.** Media3/ExoPlayer with Widevine (through the system's `MediaDrm`): no browser and no pop-up window. While music plays, a foreground service keeps it playing in the background and with the screen off; when paused or not playing, the service stops and the notification goes away, so Android can close the app as any other.
 - **Notification and lock screen controls.** Cover, title, artist, progress, previous / play-pause / next and playback mode; headphones and media keys work too.
 - **Playback modes.** Lineal (list order), Aleatorio (shuffle), Repetir todo (repeat the queue) and Repetir una canción (repeat the current song), in one chip inside Now Playing.
 - **Local music from a folder of the phone.** Pick a folder with Android's file picker (Storage Access Framework); subfolders are read too, durations are shown, `Artist - Title` names are split and bitrate suffixes such as `(128 kbps)` are dropped. Files play from where they are, without copying them: MP3, FLAC, M4A, AAC, OGG, Opus, WAV, WMA, MKA and MP4. No sign-in is needed for local music.
@@ -79,7 +79,7 @@ The full source of this build is in this repository:
 
 | Path | What it is |
 |---|---|
-| `internal/player/androidaudio/` | Android audio backend: `AudioPlayerPlugin.kt` (ExoPlayer + Widevine), `AudioControls.kt` (notification, MediaSession, foreground service), `LocalMusic.kt` (SAF folder picker and listing), and the Go bindings `androidaudio.go` |
+| `internal/player/androidaudio/` | Android audio backend: `AudioPlayerPlugin.kt` (ExoPlayer + Widevine), `AudioControls.kt` (MediaSession, metadata and state), `PlaybackService.kt` (foreground service and MediaStyle notification), `LocalMusic.kt` (SAF folder picker and listing), and the Go bindings `androidaudio.go` |
 | `internal/app/` | UI and pages; `ui_local.go` (local music), `ui_mode.go` (playback modes), `language.go` (Spanish option and formats) |
 | `internal/l10n/es.json` | Spanish catalogue (with the other five languages next to it) |
 | `third_party/mygo/` | Fork of [MyGo](https://github.com/egoist/mygo) used through the `replace` directive in `go.mod` |
@@ -92,7 +92,7 @@ set JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot
 go tool mygo build -platform android/arm64
 ```
 
-The APK is written to `build.noindex/android/vinyl-0.4.54.apk` (rename it to `MySpotify-0.4.54-android-arm64.apk` to distribute that copy). Tests: `go test ./internal/...`. The Spanish guide, including the desktop edition and how to build it, is in [README.es.md](README.es.md).
+The APK is written to `build.noindex/android/vinyl-0.4.54.apk` (rename it to `MySpotify-0.4.54-android-arm64.apk` to distribute that copy). Tests: `go test ./internal/...`. Guides: [Español](README.es.md), [Italiano](README.it.md), [日本語](README.ja.md), [简体中文](README.zh-CN.md), [繁體中文](README.zh-TW.md). The original desktop documentation is in [margbug01/MySpotify](https://github.com/margbug01/MySpotify).
 
 ## Notes and disclaimer
 
