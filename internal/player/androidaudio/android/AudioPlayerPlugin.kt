@@ -48,6 +48,7 @@ class AudioPlayerPlugin : MyGoPlugin {
     private var gen = 0
     private var want = false      // the app asked it to play and has not paused it since
     private var audible = false   // it was playing, to tell a pause that ends it
+    private var replacing = false // an old track is being unloaded for the next one
     private var asked = 0
     private var endSeq = 0
     private var durationMs = 0L
@@ -59,6 +60,43 @@ class AudioPlayerPlugin : MyGoPlugin {
             if (gen != 0 && p.isPlaying) emit("time", p.currentPosition / 1000.0)
             handler.postDelayed(this, 250)
         }
+    }
+    // endStop lets the foreground service go once a track ended (or was
+    // unloaded) and nothing followed: the next track cancels it as soon as
+    // it is asked to play. Stopping it on every track change would make
+    // Android 12+ refuse to start it again from the background.
+    private val endStop = Runnable {
+        if (player?.isPlaying != true) {
+            AudioControls.forget()
+            AudioControls.state(PluginHost.context, false, player?.currentPosition ?: 0, true)
+        }
+    }
+
+    // pauseStop lets the foreground service go shortly after the app
+    // paused, unless a track change follows (Go pauses the old track just
+    // before unloading it for the next one).
+    private val pauseStop = Runnable {
+        if (!replacing && player?.isPlaying != true) {
+            AudioControls.state(PluginHost.context, false, player?.currentPosition ?: 0, true)
+        }
+    }
+
+    private fun cancelPauseStop() {
+        handler.removeCallbacks(pauseStop)
+    }
+
+    private fun stopSoon() {
+        cancelPauseStop()
+        handler.postDelayed(pauseStop, 400)
+    }
+
+    private fun holdForeground() {
+        cancelEndStop()
+        handler.postDelayed(endStop, 10000)
+    }
+
+    private fun cancelEndStop() {
+        handler.removeCallbacks(endStop)
     }
 
     private fun emit(type: String, t: Double = 0.0, msg: String = "", seq: Int = 0) {
@@ -101,6 +139,7 @@ class AudioPlayerPlugin : MyGoPlugin {
                     "pause" -> false
                     else -> !p.isPlaying
                 }
+                replacing = false
                 if (play) {
                     want = true
                     emit("system-play", p.currentPosition / 1000.0, "", asked)
@@ -157,6 +196,9 @@ class AudioPlayerPlugin : MyGoPlugin {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 val cur = player ?: return
                 if (isPlaying) {
+                    replacing = false
+                    cancelPauseStop()
+                    cancelEndStop()
                     if (!want) {
                         // The system (audio focus coming back) played it again.
                         want = true
@@ -167,22 +209,29 @@ class AudioPlayerPlugin : MyGoPlugin {
                     AudioControls.state(PluginHost.context, true, cur.currentPosition, true)
                     return
                 }
+                if (replacing) return
                 val state = cur.playbackState
                 if (state == Player.STATE_IDLE || state == Player.STATE_ENDED) {
                     audible = false
                     return
                 }
                 if (!audible) return
+                // Reaching the buffer's end and waiting for the network is
+                // the player's own doing, not the system pausing it: keep
+                // playing as far as the app knows, and let it carry on when
+                // the data arrives.
+                if (state == Player.STATE_BUFFERING) return
                 audible = false
                 if (want && cur.playWhenReady) {
                     // Audio focus lost or a call came in: ExoPlayer paused by
                     // itself, and will play again when focus returns.
                     want = false
                     emit("system-pause", cur.currentPosition / 1000.0, "", asked)
+                    AudioControls.state(PluginHost.context, false, cur.currentPosition, true)
                 } else {
                     emit("pause", cur.currentPosition / 1000.0)
+                    stopSoon()
                 }
-                AudioControls.state(PluginHost.context, false, cur.currentPosition, true)
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -195,13 +244,21 @@ class AudioPlayerPlugin : MyGoPlugin {
                         endSeq++
                         val d = cur.duration
                         val secs = if (d == C.TIME_UNSET || d < 0) 0.0 else d / 1000.0
-                        AudioControls.state(PluginHost.context, false, cur.currentPosition, true)
+                        // Keep the foreground service while the next song
+                        // loads: started again from the background with the
+                        // screen off, Android 12+ refuses it, and the next
+                        // songs would play without it. If nothing follows,
+                        // endStop stops the service a moment later.
+                        holdForeground()
                         emit("ended", secs, "", endSeq)
                     }
                 }
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                cancelEndStop()
+                cancelPauseStop()
+                replacing = false
                 audible = false
                 want = false
                 AudioControls.state(PluginHost.context, false, player?.currentPosition ?: 0, true)
@@ -218,13 +275,14 @@ class AudioPlayerPlugin : MyGoPlugin {
 
     private fun load(args: JSONObject) {
         val p = player ?: return
+        cancelPauseStop()
+        holdForeground()
         val g = args.optInt("gen")
         val file = args.optBoolean("file")
         gen = g
         want = false
         audible = false
         durationMs = (args.optDouble("dur", 0.0) * 1000).toLong()
-        AudioControls.forget()
         // A local track of the phone plays where it is, through its content
         // URI, not through the app's server.
         val localUri = args.optString("uri")
@@ -276,6 +334,9 @@ class AudioPlayerPlugin : MyGoPlugin {
     private fun play(args: JSONObject) {
         if (args.optInt("gen") != gen) return
         val p = player ?: return
+        cancelPauseStop()
+        cancelEndStop()
+        replacing = false
         want = true
         asked = args.optInt("asked", asked)
         askNotifications()
@@ -285,9 +346,12 @@ class AudioPlayerPlugin : MyGoPlugin {
     private fun pause(args: JSONObject) {
         if (args.optInt("gen") != gen) return
         val p = player ?: return
+        replacing = false
+        cancelEndStop()
         want = false
         asked = args.optInt("asked", asked)
         p.pause()
+        stopSoon()
     }
 
     private fun seek(args: JSONObject) {
@@ -302,17 +366,25 @@ class AudioPlayerPlugin : MyGoPlugin {
 
     private fun unload() {
         val p = player ?: return
+        cancelEndStop()
+        cancelPauseStop()
+        replacing = true
         p.stop()
         p.clearMediaItems()
         gen = 0
         want = false
         audible = false
-        AudioControls.forget()
-        AudioControls.state(PluginHost.context, false, 0, true)
+        // Go closes the old track before opening the next one: hold the
+        // foreground service through that gap, and let endStop stop it if
+        // no next track starts.
+        holdForeground()
     }
 
     private fun stop() {
         handler.removeCallbacks(tick)
+        cancelEndStop()
+        cancelPauseStop()
+        replacing = false
         val p = player
         player = null
         gen = 0

@@ -118,6 +118,56 @@ func TestConnectSessions(t *testing.T) {
 	}
 }
 
+// Losing the play token used to pause playback by itself: registration asks
+// Spotify to ignore that loss, and falls back to pausing only when a server
+// refuses the value.
+func TestConnectIgnoresLostPlayToken(t *testing.T) {
+	oldClient := Client
+	idMu.Lock()
+	oldID := current
+	idMu.Unlock()
+	defer func() { Client = oldClient; SetIdentity(oldID) }()
+	SetIdentity(Identity{Token: "test-token", ClientToken: "test-client", Expires: time.Now().Add(time.Hour)})
+
+	for _, tc := range []struct {
+		name   string
+		refuse bool
+		want   []string
+	}{
+		{name: "ignore", want: []string{"ignore"}},
+		{name: "fallback to pause", refuse: true, want: []string{"ignore", "pause"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var seen []string
+			Client = &http.Client{Transport: lyricsTransport(func(req *http.Request) (*http.Response, error) {
+				var body struct {
+					Device struct {
+						Capabilities struct {
+							Behavior string `json:"play_token_lost_behavior"`
+						} `json:"capabilities"`
+					} `json:"device"`
+				}
+				if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+					t.Fatalf("decode body: %v", err)
+				}
+				seen = append(seen, body.Device.Capabilities.Behavior)
+				if tc.refuse && body.Device.Capabilities.Behavior != "pause" {
+					return &http.Response{StatusCode: 400, Body: io.NopCloser(strings.NewReader(`{"error_type":"INVALID_PARAMETER"}`)), Header: http.Header{}}, nil
+				}
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"initial_seq_num":1}`)), Header: http.Header{}}, nil
+			})}
+			c := NewConnect("test-device", "Vinyl", nil)
+			defer c.Close()
+			if err := c.registerReceiver(context.Background(), "conn-1"); err != nil {
+				t.Fatalf("registerReceiver: %v", err)
+			}
+			if strings.Join(seen, ",") != strings.Join(tc.want, ",") {
+				t.Fatalf("registration asked for %v, want %v", seen, tc.want)
+			}
+		})
+	}
+}
+
 // Server numbers may be strings, and an unsupported content URI is not silently played as a song.
 func TestConnectModels(t *testing.T) {
 	cluster, err := ParseConnectCluster([]byte(`{"cluster":{"active_device_id":"phone","server_timestamp_ms":"1200","devices":{"phone":{"name":"Phone","volume":"32768"}},"player_state":{"position_as_of_timestamp":"1000","duration":"200000","track":{"uri":"spotify:track:abc","metadata":{"title":"Song","artist_name":"Artist","image_url":"spotify:image:cover"}}}}}`))

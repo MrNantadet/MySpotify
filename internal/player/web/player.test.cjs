@@ -35,19 +35,23 @@ const context = vm.createContext({
   clearInterval: (id) => intervals.delete(id),
   setTimeout: (fn) => { timers.set(++timerID, fn); return timerID; },
   clearTimeout: (id) => timers.delete(id),
-  document: { body: { append() {} }, createElement: () => {
-    const element = {
-      currentTime: 0, duration: 250, readyState: 1, paused: false, seeking: false,
-      buffered: { length: 1, start: () => 220, end: () => 250 },
-      handlers: {},
-      addEventListener(name, fn) { this.handlers[name] = fn; },
-      play() { this.paused = false; return Promise.resolve(); },
-      pause() { this.paused = true; }, remove() { this.removed = true; },
-      removeAttribute(name) { delete this[name]; }, load() { this.loads = (this.loads || 0) + 1; },
-    };
-    elements.push(element);
-    return element;
-  } },
+  document: {
+    body: { append() {} },
+    getElementById: () => ({ hidden: true, textContent: '', addEventListener() {} }),
+    createElement: () => {
+      const element = {
+        currentTime: 0, duration: 250, readyState: 1, paused: false, seeking: false,
+        buffered: { length: 1, start: () => 220, end: () => 250 },
+        handlers: {},
+        addEventListener(name, fn) { this.handlers[name] = fn; },
+        play() { this.paused = false; return Promise.resolve(); },
+        pause() { this.paused = true; }, remove() { this.removed = true; },
+        removeAttribute(name) { delete this[name]; }, load() { this.loads = (this.loads || 0) + 1; },
+      };
+      elements.push(element);
+      return element;
+    },
+  },
 });
 const source = fs.readFileSync(__dirname + '/player.html', 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 vm.runInContext(source, context);
@@ -89,6 +93,24 @@ assert.equal(first.audio.removed, true);
 assert.equal(instances[1].stopped, undefined);
 player.pause(2);
 player.unload(2);
+assert.equal(timers.size, 0);
+// hls.js pauses an element while settling the source it attaches, before it
+// has ever played: that used to be reported as the system pausing and left
+// the song paused right after starting. Once it has played, a pause is the
+// system's again.
+player.load(10);
+const settling = elements.at(-1);
+player.play(10, 1);
+settling.paused = true;
+settling.handlers.pause();
+assert.equal(events.filter(event => event.gen === 10 && event.type === 'system-pause').length, 0);
+assert.equal(timers.size, 0);
+settling.paused = false;
+settling.handlers.playing();
+settling.paused = true;
+settling.handlers.pause();
+assert.deepEqual(events.filter(event => event.gen === 10 && event.type === 'system-pause').map(event => event.type + '@' + event.seq), ['system-pause@1']);
+player.unload(10);
 assert.equal(timers.size, 0);
 // WebKit pauses and plays the element itself for the system (the media
 // keys, Control Center, apps such as Mami): the page tells Vinyl, with how

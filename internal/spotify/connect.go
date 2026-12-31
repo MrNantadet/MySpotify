@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -293,14 +294,27 @@ func (c *Connect) registerReceiver(ctx context.Context, connection string) error
 	if c.hasInitialVolume {
 		vol = c.initialVolume
 	}
-	body := map[string]any{
-		"device": map[string]any{"brand": "spotify", "device_id": c.ID, "device_type": "computer", "model": "web_player", "name": c.Name, "metadata": map[string]any{}, "is_group": false, "platform_identifier": "web_player windows 10;chrome 141.0.0.0;desktop",
-			"capabilities": map[string]any{"change_volume": true, "enable_play_token": true, "supports_file_media_type": true, "play_token_lost_behavior": "pause", "disable_connect": false, "audio_podcasts": true, "video_playback": false, "manifest_formats": []string{"file_ids_mp4", "file_ids_mp4_dual"}}},
-		"outro_endcontent_snooping": false, "connection_id": connection, "client_version": "harmony:4.62.0", "volume": vol,
-	}
-	raw, err := c.request(ctx, http.MethodPost, "/track-playback/v1/devices", "", body)
-	if err != nil {
-		return err
+	var raw json.RawMessage
+	var err error
+	// A lost play token happens during normal playback, not only when another
+	// device takes over: pausing whenever Spotify reports one stopped the music
+	// by itself every so often. Ignore the loss, and only fall back to pausing
+	// if this server does not know that behaviour.
+	for _, behavior := range []string{"ignore", "pause"} {
+		body := map[string]any{
+			"device": map[string]any{"brand": "spotify", "device_id": c.ID, "device_type": "computer", "model": "web_player", "name": c.Name, "metadata": map[string]any{}, "is_group": false, "platform_identifier": "web_player windows 10;chrome 141.0.0.0;desktop",
+				"capabilities": map[string]any{"change_volume": true, "enable_play_token": true, "supports_file_media_type": true, "play_token_lost_behavior": behavior, "disable_connect": false, "audio_podcasts": true, "video_playback": false, "manifest_formats": []string{"file_ids_mp4", "file_ids_mp4_dual"}}},
+			"outro_endcontent_snooping": false, "connection_id": connection, "client_version": "harmony:4.62.0", "volume": vol,
+		}
+		raw, err = c.request(ctx, http.MethodPost, "/track-playback/v1/devices", "", body)
+		if err == nil {
+			break
+		}
+		var turned *ConnectError
+		if behavior == "pause" || !errors.As(err, &turned) || turned.Status != http.StatusBadRequest {
+			return err
+		}
+		log.Printf("connect: ignoring a lost play token was refused (%v); pausing instead", err)
 	}
 	var result struct {
 		Seq int64 `json:"initial_seq_num"`
