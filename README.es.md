@@ -1,8 +1,8 @@
 # MySpotify — edición en español
 
-**El mejor cliente de escritorio de Spotify para Windows y macOS**, ahora con la interfaz en español.
+**Cliente de Spotify para Windows, macOS y Android**, con la interfaz en español, reproductor nativo y música local.
 
-Spotify convertido en una aplicación de escritorio de verdad: interfaz nativa, letra que se desplaza, vídeos musicales y pódcast en vídeo. Las cuentas gratuitas reproducen canciones completas y puedes explorar la aplicación antes de iniciar sesión.
+Spotify convertido en una aplicación de verdad: interfaz nativa, letra que se desplaza, vídeos musicales y pódcast en vídeo. Las cuentas gratuitas reproducen canciones completas y puedes explorar la aplicación antes de iniciar sesión.
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [Italiano](README.it.md) · **Español**
 
@@ -15,6 +15,34 @@ Spotify convertido en una aplicación de escritorio de verdad: interfaz nativa, 
 - **Idioma del sistema no disponible**: si eliges «Sistema» y tu idioma no está entre los disponibles, la aplicación muestra español en lugar de chino.
 - **Cierre corregido**: pulsar el botón de cerrar (X) ahora cierra la aplicación de verdad. Si prefieres que siga en segundo plano, desactiva «Salir al cerrar la ventana» en Configuración › Ventana. Las configuraciones antiguas se migran automáticamente.
 - **Documentación**: este README y el `README.txt` que acompaña al ejecutable están en español.
+- **Edición Android**: reproductor nativo en la app (Media3/ExoPlayer + Widevine), sin abrir el navegador ni ventanas emergentes; controles en la notificación y en la pantalla de bloqueo; música local desde una carpeta del teléfono; modos de reproducción; barra flotante y pantalla «Reproduciendo» adaptadas al móvil.
+
+## Edición Android
+
+APK para teléfonos y tablets Android **arm64** (Android 8 o posterior), firmado en modo depuración para instalar por tu cuenta.
+
+| | |
+|---|---|
+| **Reproductor nativo** | La música suena dentro de la app con Media3/ExoPlayer y Widevine del sistema: no se abre Chrome ni ninguna ventana emergente. Sigue sonando en segundo plano y con la pantalla apagada. |
+| **Notificación y pantalla de bloqueo** | Portada, título, artista, barra de progreso y controles de anterior, reproducir/pausa, siguiente y modo de reproducción. También responde a auriculares y teclas multimedia. |
+| **Música local** | Elige una carpeta del teléfono (selector SAF de Android; solo se pide permiso de lectura y no se copia nada). Lee subcarpetas, muestra duración, separa «Artista - Título» y quita sufijos como «(128 kbps)». No hace falta iniciar sesión para escucharla. |
+| **Modos de reproducción** | Lineal, Aleatorio, Repetir todo y Repetir una canción, con un chip en «Reproduciendo» y «Escenario»: un toque pasa al siguiente modo. |
+| **Interfaz de móvil** | Barra lateral compacta, accesos en dos columnas, encabezados apilados, ajustes adaptados, barra flotante redondeada del reproductor e icono adaptativo. |
+| **Ajustes y datos** | Los ajustes se guardan en el almacenamiento privado de la app; la sesión de Spotify se conserva entre arranques. |
+
+### Instalar el APK
+
+1. Descarga [`MySpotify-0.4.54-android-arm64.apk`](MySpotify-0.4.54-android-arm64.apk).
+2. Ábrelo en el móvil y permite «Instalar aplicaciones desconocidas» para el explorador de archivos si te lo pide.
+3. O instálalo por ADB desde un ordenador:
+
+   ```
+   adb install -r MySpotify-0.4.54-android-arm64.apk
+   ```
+
+   El paquete es `dev.margbug.vinyl`; la actividad de inicio, `dev.margbug.vinyl/dev.mygo.MyGoActivity`.
+
+Las actualizaciones se instalan encima con `adb install -r` (o abriendo el APK nuevo): los ajustes, la carpeta de música local y la sesión se conservan.
 
 ## Por qué MySpotify
 
@@ -76,6 +104,16 @@ Se necesita Go 1.27.3 o posterior y no hace falta cgo.
 go test ./...
 CGO_ENABLED=0 go build -trimpath -ldflags="-H windowsgui -s -w" -o outputs/MySpotify.exe .
 ```
+
+El APK de Android se compila con la herramienta `mygo` (ya declarada en `go.mod`), JDK 17 y el SDK de Android. El fork de MyGo vive en `third_party/mygo` y se usa mediante `replace` en `go.mod`:
+
+```
+set ANDROID_HOME=C:\Android
+set JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot
+go tool mygo build -platform android/arm64
+```
+
+El APK queda en `build.noindex/android/vinyl-0.4.54.apk` (renómbralo a `MySpotify-0.4.54-android-arm64.apk` si quieres distribuir esa copia).
 
 La guía de desarrollo completa está en [DEVELOPMENT.en.md](DEVELOPMENT.en.md).
 
